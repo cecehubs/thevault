@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Van Der Groen vault</title>
+<meta name="claude:search" content="A walkable 3D first-person prototype of a hybrid escape room set inside an old bank vault. Walk with the arrow keys, drag to look, and click props such as a safe-deposit box touch-screen wall, a bell clock, coloured lamps, an old telephone and a chessboard floor to solve a chain of puzzles before the air runs out. Dark stone and brass atmosphere with narrated voice and sound.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Work+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#ece4cf;--dim:#9aa197;--brass:#cfa448;--red:#d8432f;--teal:#3fc1b0;--paper:#e9dcbc;--pink:#2b2217;--panel:#141a17;--line:#3a3a2c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:15px/1.45 "Work Sans",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:"IM Fell English",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #4a4632;background:#1c231f;color:var(--ink);min-height:40px;padding:6px 12px}
+button:hover{border-color:var(--brass)}button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button.pri{background:var(--brass);color:#1a1408;border-color:var(--brass);font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;background:linear-gradient(#000c,#0000);z-index:5;pointer-events:none}
+.top>*{pointer-events:auto}
+.top h1{font-size:24px;color:var(--brass);flex:1 1 200px;pointer-events:none}
+.air{display:grid;gap:3px;width:min(260px,40vw)}
+.air b{font:700 22px/1 "Work Sans";font-variant-numeric:tabular-nums}
+.air small{font-size:11px;color:var(--dim)}
+.bar{height:7px;background:#26302c;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;width:100%;background:var(--teal)}
+.top select{font:inherit;background:#1c231f;color:var(--ink);border:1px solid #4a4632;border-radius:8px;min-height:40px;padding:0 8px}
+#sub{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);max-width:min(760px,92vw);text-align:center;font:20px/1.35 "IM Fell English",serif;text-shadow:0 2px 6px #000,0 0 18px #000;z-index:4;pointer-events:none;transition:opacity .4s}
+#hover{position:fixed;left:50%;top:50%;transform:translate(-50%,28px);font-size:14px;background:#000a;padding:3px 10px;border-radius:12px;pointer-events:none;z-index:4;display:none}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff8;z-index:4;pointer-events:none}
+.bot{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;justify-content:space-between;padding:10px 14px;background:linear-gradient(#0000,#000c);z-index:5;pointer-events:none}
+.bot>*{pointer-events:auto}
+.keys{font-size:12px;color:var(--dim);max-width:300px;pointer-events:none}
+.keys b{color:var(--ink);font-weight:600}
+#inv{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:min(720px,70vw)}
+#inv button{font-size:13px;min-height:36px;background:#2a2417;border-color:#5a4c28}
+#inv button.scr{background:#0f2422;border-color:#2c6d65}
+.pad{display:none;grid-template-columns:repeat(3,48px);gap:4px}
+.pad button{min-height:48px;padding:0;font-size:18px}
+@media (pointer:coarse){.pad{display:grid}.keys{display:none}}
+#flash{position:fixed;inset:0;pointer-events:none;z-index:6;box-shadow:inset 0 0 160px 40px #d8432f;opacity:0;transition:opacity .6s}
+</style>
+<canvas id="c"></canvas>
+<div id="cross"></div><div id="hover"></div><div id="sub"></div><div id="flash"></div>
+<div class="top">
+  <h1>The Van Der Groen vault</h1>
+  <div class="air"><small>Air in the vault</small><b id="clock">60:00</b><div class="bar"><i id="o2"></i></div></div>
+  <button id="hintBtn">Hint</button>
+  <button id="speedBtn">Speed ×1</button>
+  <select id="gm" aria-label="Game master: jump to a step"><option value="">GM: jump to…</option></select>
+</div>
+<div class="bot">
+  <div class="pad" id="pad"><span></span><button data-k="ArrowUp">▲</button><span></span><button data-k="ArrowLeft">◀</button><button data-k="Space" style="font-size:11px">Crew</button><button data-k="ArrowRight">▶</button><span></span><button data-k="ArrowDown">▼</button><span></span></div>
+  <div class="keys"><b>↑ ↓</b> walk · <b>← →</b> turn · <b>A D</b> step sideways · <b>drag</b> to look · <b>click</b> to use · <b>Space</b> ask a crewmate to stand where you are</div>
+  <button id="crewBtn" title="Ask a crewmate to stand on the square you are on">Crew here (Space) · <span id="crewN">3</span> free</button><div id="inv"></div>
+</div>
+
+<style>
+.cover{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:20px;background:radial-gradient(#1a201c,#030404 75%)}
+.cover .in{max-width:640px;text-align:center}
+.cover h2{font-size:clamp(40px,7vw,64px);color:var(--brass)}
+.cover p{color:var(--dim);font-size:16px}
+#cine{display:none;background:#000;font:21px/1.55 "IM Fell English",serif;color:var(--paper)}
+#cine .in{text-align:left}
+#end{display:none}
+</style>
+<div class="cover" id="startScr"><div class="in">
+  <h2>The Van Der Groen vault</h2>
+  <p>A rumour says a nobleman hid a priceless jewel somewhere in this bank, guarded by traps and tricks. You found the teller's old papers. They point to the vault with the thunderbolt carved above it: 5193.</p>
+  <p style="font-size:15px;color:var(--ink)">You've brought three companions. One rule from the vault's builder: <b>anything you can pick up, or that lands in your satchel, will be used at some point.</b></p>
+  <p style="font-size:14px">Sound on, because the intro is narrated. Walk with the arrow keys, drag to look, click things to use them.<br>Prototype: the safe-deposit wall, the east panel and the story wall are the touch screens. Everything else stands in for a real prop or sensor.</p>
+  <p><button class="pri" id="startBtn" style="min-height:52px;padding:0 28px;font-size:18px">Open the vault</button></p>
+</div></div>
+<div class="cover" id="cine"><div class="in"><div id="cineTxt"></div><p style="text-align:center;margin-top:24px"><button id="skipBtn">Skip intro</button></p></div></div>
+<div class="cover" id="end"><div class="in"><h2 id="endT"></h2><p id="endP" style="font-size:18px;color:var(--ink)"></p><p><button class="pri" onclick="location.reload()">Play again</button></p></div></div>
+
+<style>
+#modal{position:fixed;inset:0;background:#000b;display:none;place-items:center;padding:14px;z-index:10}
+#modal.open{display:grid}
+.mbox{background:var(--panel);border:1px solid #4a4632;border-radius:10px;width:min(780px,100%);max-height:92vh;overflow:auto;padding:18px}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.mhead h2{font-size:28px;color:var(--brass)}
+.paper{background:var(--paper) url(assets/paper.jpg) center/cover;color:var(--pink);font-family:"IM Fell English",Georgia,serif;font-size:18px;line-height:1.45;padding:20px;border-radius:4px;box-shadow:inset 0 0 40px #8a6d3a55}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.wheels{display:flex;gap:8px;flex-wrap:wrap}
+.wheel{display:grid;gap:4px;justify-items:center}
+.wheel b{font:700 28px/1 "Work Sans";width:50px;height:54px;display:grid;place-items:center;background:linear-gradient(#cdb37a,#7d6330 50%,#cdb37a);color:#1c1408;border-radius:6px}
+.wheel button{min-height:34px;padding:2px 14px}
+.msg{min-height:24px;margin-top:10px;color:var(--teal)}.msg.bad{color:var(--red)}
+.note{font-size:13px;color:var(--dim)}
+.lockers{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(0,1.4fr);gap:5px;background:#111413;padding:10px;border-radius:8px;border:6px solid #222826}
+.lk{aspect-ratio:1/.92;background:linear-gradient(135deg,#7b827f,#4b514e);border:2px solid #202423;border-radius:2px;color:#2a2112;font-size:12px;padding:4px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;min-height:0}.lk>span:first-child{background:#c9a24a;padding:0 6px;border-radius:2px;font-weight:700}.lk>span:last-child{color:#1a1d1c;letter-spacing:6px}
+.lk.open{background:#050606;border-color:#3d4240;color:#5c6360}.lk.open>span:first-child{background:none;color:#5c6360}.lk.open>span:last-child{color:#5c6360;letter-spacing:0}.lk.pad{outline:2px solid var(--brass)}
+.lk.tall{grid-column:7;grid-row:1/5;color:#e8cf8a;aspect-ratio:auto;outline:2px solid var(--brass);background:linear-gradient(#6a5a35,#3d321b)}
+.bells{display:flex;justify-content:center;gap:26px;align-items:flex-end;height:70px}
+.bell{transform-origin:50% 0;transition:transform .12s}
+.bell.sw{animation:sw .5s}@keyframes sw{25%{transform:rotate(22deg)}75%{transform:rotate(-22deg)}}
+.lampDesk{position:relative;height:480px;background:#120d08;border-radius:8px;overflow:hidden;touch-action:none;user-select:none}
+.pool{position:absolute;top:-8%;width:46%;aspect-ratio:1;border-radius:50%;transform:translateX(-50%);opacity:0;transition:opacity .3s;pointer-events:none}
+.pool.on{opacity:1}
+.lampHead{position:absolute;top:0;width:60px;height:26px;transform:translateX(-50%);border-radius:0 0 30px 30px;border:2px solid #000}
+#cpage{position:absolute;left:24%;top:52%;width:56%;cursor:grab;touch-action:none;font:17px/1.5 "IM Fell English",Georgia,serif;padding:14px 16px;background:var(--paper) url(assets/paper.jpg) center/cover;color:#222;border-radius:3px;box-shadow:0 8px 20px #000a}
+#cpage p{margin:0 0 10px}
+#cpage .tint{position:absolute;inset:0;mix-blend-mode:multiply;pointer-events:none;border-radius:3px}
+.uv{transition:background .3s}.uv.lit{background:#2a0f55;color:#d8c9ff}
+.uv .secret{opacity:0;color:#7af7ff;text-shadow:0 0 8px #3cf;font-family:"Work Sans";font-weight:600;transition:opacity .4s}.uv.lit .secret{opacity:1}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.tabs button.on{border-color:var(--brass);color:var(--brass)}
+.kp{display:grid;grid-template-columns:repeat(3,60px);gap:8px}
+.disp{font:700 26px "Work Sans";letter-spacing:4px;background:#9fb48b;color:#17220f;padding:8px 12px;border-radius:4px;min-height:50px;font-variant-numeric:tabular-nums}
+.mlamp{width:46px;height:46px;border-radius:50%;background:#2b1a0a;border:3px solid #444}.mlamp.on{background:#ffd27a;box-shadow:0 0 24px #ffb84a}
+.plate{width:130px;height:130px;border-radius:50%;background:radial-gradient(#e8c870,#8a6a22);border:4px solid #4a3a12;display:grid;place-items:center;color:#2a1d05;font-weight:700;text-align:center;font-size:13px;touch-action:none;user-select:none;cursor:pointer}
+.rbox{flex:1 1 300px;min-height:130px;background:#050706;border:6px solid #222826;border-radius:8px;padding:12px;font:17px/1.4 "IM Fell English",serif;color:#33403b}
+.rbox.show{color:var(--brass)}
+.rbox .r{filter:blur(6px);transition:filter .2s}.rbox.show .r{filter:none}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.slot{background:#0b0f0d;border:2px dashed #4a4632;border-radius:8px;padding:10px;text-align:center;min-height:100px;display:grid;gap:6px;align-content:center}
+.slot.ok{border-style:solid;border-color:var(--teal)}
+.lw{position:relative;width:520px;max-width:none}.lwrap{overflow:auto;padding:4px}
+.hole{white-space:pre}
+#card{position:absolute;left:0;top:0;cursor:grab;touch-action:none;filter:drop-shadow(0 6px 10px #0009)}
+</style>
+<div id="modal" role="dialog" aria-modal="true"><div class="mbox"><div class="mhead"><h2 id="mt"></h2><button id="mclose">Close</button></div><div id="mb"></div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+/* ================= state ================= */
+const $=id=>document.getElementById(id);
+const S={left:3600,running:false,speed:1,items:[],f:{},log:[],started:false,over:false,skip:false,ev:{},crew:[],fallen:new Set(),tileCur:null,modal:false,clk:{h:12,m:0},busy:false,crumble:0,lampSeen:new Set(),layers:[],slots:[null,null,null]};
+const sleep=ms=>new Promise(r=>{const t0=Date.now();const iv=setInterval(()=>{if(S.skip||Date.now()-t0>=ms){clearInterval(iv);r()}},40)});
+
+/* ================= audio ================= */
+let AC=null;const ac=()=>{if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}return AC};
+function tone(f,d,type='sine',v=.2,w=0){const a=ac();if(!a)return;const t=a.currentTime+w,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05)}
+function noise(d,v=.4,freq=800,w=0){const a=ac();if(!a)return;const t=a.currentTime+w,b=a.createBuffer(1,Math.max(1,a.sampleRate*d|0),a.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=(Math.random()*2-1)*(1-i/c.length)**2;const s=a.createBufferSource(),fl=a.createBiquadFilter(),g=a.createGain();s.buffer=b;fl.type='lowpass';fl.frequency.value=freq;g.gain.value=v;s.connect(fl).connect(g).connect(a.destination);s.start(t)}
+const slam=()=>{noise(1.6,1,260);tone(42,1.8,'sine',.9);tone(70,.5,'square',.15)};
+const steps=n=>{for(let i=0;i<n;i++)noise(.14,.35,450+Math.random()*200,i*.55)};
+function creak(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),fl=a.createBiquadFilter(),g=a.createGain();o.type='sawtooth';o.frequency.setValueAtTime(70,t);o.frequency.linearRampToValueAtTime(150,t+1.2);o.frequency.linearRampToValueAtTime(90,t+2.2);fl.type='bandpass';fl.frequency.value=600;g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.12,t+.3);g.gain.linearRampToValueAtTime(.001,t+2.3);o.connect(fl).connect(g).connect(a.destination);o.start(t);o.stop(t+2.4)}
+const alarm=()=>{for(let i=0;i<6;i++)tone(i%2?660:880,.22,'square',.08,i*.25)};
+const chime=()=>[523,659,784,1046].forEach((f,i)=>tone(f,.6,'triangle',.15,i*.12));
+const buzz=()=>tone(110,.35,'sawtooth',.15);
+const hiss=()=>noise(1.1,.25,3000);
+const grind=()=>{noise(2.6,.5,180);tone(38,2.6,'sawtooth',.08)};
+const bellTone=i=>{const f=[1320,880,520][i];tone(f,1.4,'triangle',.18);tone(f*2.76,.6,'sine',.05)};
+const MORSE={A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..',0:'-----',1:'.----',2:'..---',3:'...--',4:'....-',5:'.....',6:'-....',7:'--...',8:'---..',9:'----.'};
+function morse(word,lamp){const u=.12;let t=0;for(const ch of word){if(ch==' '){t+=u*4;continue}for(const s of MORSE[ch]){const d=s=='.'?u:u*3;tone(640,d,'sine',.25,t);if(lamp){const on=t,off=t+d;setTimeout(()=>lamp.classList.add('on'),on*1000);setTimeout(()=>lamp.classList.remove('on'),off*1000)}t+=d+u}t+=u*2}return t}
+function say(text,o={}){return new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;clearInterval(iv);res()}};const iv=setInterval(()=>{if(S.skip){try{speechSynthesis.cancel()}catch(e){}fin()}},100);
+ try{const u=new SpeechSynthesisUtterance(text);u.pitch=o.pitch??1;u.rate=o.rate??1;u.volume=o.volume??1;u.onend=fin;u.onerror=fin;speechSynthesis.speak(u);setTimeout(fin,text.length*95+2500)}catch(e){setTimeout(fin,text.length*55)}})}
+
+/* ================= recorded audio ================= */
+const SNDF={letter:'audio/harold_letter.mp3',unsure:'audio/crew_unsure.mp3',start:'audio/crew_start.mp3',whisper:'audio/whisper.mp3',phone:'audio/harold_phone.mp3',operator:'audio/operator.mp3',outro:'audio/harold_outro.mp3',hum:'audio/ambience_hum.mp3',wake:'audio/mechanism_hum.mp3'};
+const BUF={};let loadP=null;
+function loadSounds(){if(loadP)return loadP;const a=ac();if(!a)return Promise.resolve();
+ loadP=Promise.all(Object.entries(SNDF).map(([k,u])=>fetch(u).then(r=>r.arrayBuffer()).then(b=>a.decodeAudioData(b)).then(d=>{BUF[k]=d}).catch(()=>{})));return loadP}
+function chainOut(a,phone,vol){const g=a.createGain();g.gain.value=vol;if(!phone){g.connect(a.destination);return g}
+ const hp=a.createBiquadFilter(),lp=a.createBiquadFilter(),ws=a.createWaveShaper(),c=new Float32Array(256);for(let i=0;i<256;i++){const x=i/128-1;c[i]=Math.tanh(x*2.2)}ws.curve=c;hp.type='highpass';hp.frequency.value=450;lp.type='lowpass';lp.frequency.value=3000;
+ g.connect(hp);hp.connect(ws);ws.connect(lp);lp.connect(a.destination);return g}
+function play(k,{vol=1,phone=false,fb='',fo={}}={}){return new Promise(res=>{const a=ac(),b=BUF[k];if(!a||!b){if(fb)say(fb,fo).then(res);else res();return}
+ const src=a.createBufferSource();src.buffer=b;src.connect(chainOut(a,phone,vol));if(phone)for(let t=0;t<b.duration;t+=.7)noise(.5,.03,5000,t);
+ let done=false;const fin=()=>{if(done)return;done=true;clearInterval(iv);res()};const iv=setInterval(()=>{if(S.skip){try{src.stop()}catch(e){}fin()}},80);src.onended=fin;src.start()})}
+let humNode=null;
+function startHum(){const a=ac(),b=BUF.hum;if(!a||!b||humNode)return;const src=a.createBufferSource();src.buffer=b;src.loop=true;const g=a.createGain();g.gain.setValueAtTime(0,a.currentTime);g.gain.linearRampToValueAtTime(.32,a.currentTime+3);src.connect(g).connect(a.destination);src.start();humNode=g}
+function humTo(v,t=2){const a=ac();if(humNode&&a){humNode.gain.cancelScheduledValues(a.currentTime);humNode.gain.setValueAtTime(humNode.gain.value,a.currentTime);humNode.gain.linearRampToValueAtTime(v,a.currentTime+t)}}
+
+/* ================= story text ================= */
+const LETTER="I Harold Van Der Groen, have hidden my most prized possession here. Should I not collect it, the one with a mind as great as mine will be granted my precious jewel. To know where one should start is always the hardest, for that I beg thee my greatest pardon. I shall but leave the one single clue, make sure to gather a small crew. Start your journey in a vault, the one below the thunderbolt, 5193.";
+const LETTER_E="My dear Edmund, if this reaches you, then I {h}ave not come back. Forgive an old man his gam{e}s; the tr{a}ps were never meant for you. Keep the jewel safe until a worthy c{r}ew arrives, and tell them the {t}ruth: it was never the stone I treasured, but the friend who guarded it. Ever yours, Harold.";
+const PAGE_A="Third of April, 1891. Harold insists the first figures in this book stay honest. Received from Mr. Van Der Groen: 31 sovereigns, 1 crown and 4 shillings for the vault fee.";
+const PAGE_B="Ninth of April. The teller’s hand is tired tonight. Harold sealed vault 7, drawer 2, ledger 20 and box 8 before the evening train.";
+
+/* ================= log / subtitles ================= */
+let subT=null;
+function sub(t,ms=5200){const el=$('sub');el.textContent=t;el.style.opacity=1;clearTimeout(subT);subT=setTimeout(()=>el.style.opacity=0,ms)}
+function log(t){S.log.push(t);sub(t);drawTex(scr1)}
+function flash(){const f=$('flash');f.style.transition='none';f.style.opacity=1;requestAnimationFrame(()=>{f.style.transition='opacity .9s';f.style.opacity=0})}
+function penalty(sec,why){S.left-=sec;hiss();flash();log(`${why} (−${sec}s of air)`)}
+const fmt=s=>{s=Math.max(0,Math.ceil(s));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+
+/* ================= three.js scene ================= */
+if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<div class="cover"><div class="in"><h2>3D engine failed to load</h2><p>Reload the page to try again.</p></div></div>');throw new Error('no three')}
+const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x030403);scene.fog=new THREE.Fog(0x030403,9,24);
+const cam=new THREE.PerspectiveCamera(68,1,.05,60);cam.rotation.order='YXZ';
+function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+function ctex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const t=new THREE.CanvasTexture(c);t.userData={c,g:c.getContext('2d'),draw};draw(t.userData.g,w,h);t.anisotropy=4;return t}
+function drawTex(t){if(!t)return;const {c,g,draw}=t.userData;draw(g,c.width,c.height);t.needsUpdate=true}
+const MAT=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.8},o));
+const I=[],COL=[];
+function add(m,parent=scene){parent.add(m);return m}
+function box(w,h,d,mat,x,y,z,parent=scene){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m}
+function cyl(rt,rb,h,mat,x,y,z,parent=scene,seg=24){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),mat);m.position.set(x,y,z);parent.add(m);return m}
+function inter(m,act,label){m.userData.act=act;m.userData.label=label;return m}
+const HIT=new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});
+function hit(w,h,d,x,y,z,act,label,parent=scene){return inter(box(w,h,d,HIT,x,y,z,parent),act,label)}
+
+/* --- textures --- */
+function stoneDraw(base){return (g,w,h)=>{g.fillStyle='#1d1e1a';g.fillRect(0,0,w,h);const rows=8,bh=h/rows;for(let r=0;r<rows;r++){let x=-(r%2)*bh*.9;while(x<w){const bw=bh*(1.3+Math.random()*.9),k=Math.random()*20-10;g.fillStyle=`rgb(${base[0]+k},${base[1]+k},${base[2]+k})`;g.fillRect(x+3,r*bh+3,bw-6,bh-6);for(let i=0;i<60;i++){g.fillStyle=`rgba(${Math.random()<.5?0:255},${Math.random()<.5?0:255},0,${Math.random()*.05})`;g.fillRect(x+Math.random()*bw,r*bh+Math.random()*bh,4,4)}x+=bw}}}}
+const wallTex=ctex(512,512,stoneDraw([66,66,58]));
+function wallMat(rx,ry){const t=wallTex.clone();t.needsUpdate=true;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);return new THREE.MeshStandardMaterial({map:t,roughness:.95})}
+const floorTex=ctex(512,512,(g,w,h)=>{g.fillStyle='#151613';g.fillRect(0,0,w,h);for(let y=0;y<4;y++)for(let x=0;x<4;x++){const k=Math.random()*14;g.fillStyle=`rgb(${38+k},${38+k},${34+k})`;g.fillRect(x*128+3,y*128+3,122,122)}});
+floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;floorTex.repeat.set(6,6);
+const wood=MAT(0x4a2f1a,{roughness:.7}),wood2=MAT(0x5e3d22,{roughness:.6}),brass=MAT(0xb8923c,{metalness:.8,roughness:.35}),iron=MAT(0x2a2d2b,{metalness:.6,roughness:.5}),dark=MAT(0x0b0b0a);
+
+/* --- room shell --- */
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.MeshStandardMaterial({map:floorTex,roughness:.95}));fl.rotation.x=-Math.PI/2;scene.add(fl);
+const ce=new THREE.Mesh(new THREE.PlaneGeometry(12,12),MAT(0x141512));ce.rotation.x=Math.PI/2;ce.position.y=4;scene.add(ce);
+[[0,-6,0],[0,6,Math.PI],[-6,0,Math.PI/2],[6,0,-Math.PI/2]].forEach(([x,z,r])=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(12,4),wallMat(4,1.35));m.position.set(x,2,z);m.rotation.y=r;scene.add(m)});
+for(let i=-5;i<=5;i+=2.5){box(.25,.25,12,wood,i,3.88,0)}
+
+/* --- lights --- */
+scene.add(new THREE.HemisphereLight(0x9aa89e,0x1a140c,.42));
+const bulb=new THREE.PointLight(0xffd9a0,1.15,15,1.5);bulb.position.set(0,3.4,-.5);scene.add(bulb);
+const bulb2=new THREE.PointLight(0xffc98a,.7,9,1.8);bulb2.position.set(0,3.3,4.3);scene.add(bulb2);
+[[0,-.5],[0,4.3]].forEach(([x,z])=>{const b=new THREE.Mesh(new THREE.SphereGeometry(.09,12,8),new THREE.MeshBasicMaterial({color:0xffe2b0}));b.position.set(x,3.5,z);scene.add(b);box(.01,.5,.01,dark,x,3.75,z)});
+
+/* --- north: vault door, story screen, key hook --- */
+const doorTex=ctex(512,512,(g,w,h)=>{const gr=g.createRadialGradient(256,256,20,256,256,256);gr.addColorStop(0,'#6f746e');gr.addColorStop(1,'#3d413d');g.fillStyle=gr;g.fillRect(0,0,w,h);
+ g.strokeStyle='#2a2d2a';g.lineWidth=10;[230,180].forEach(r=>{g.beginPath();g.arc(256,256,r,0,7);g.stroke()});
+ for(let i=0;i<24;i++){const a=i/24*Math.PI*2;g.fillStyle='#8f938b';g.beginPath();g.arc(256+Math.cos(a)*205,256+Math.sin(a)*205,9,0,7);g.fill()}
+ g.strokeStyle='#a8925a';g.lineWidth=14;for(let i=0;i<6;i++){const a=i/6*Math.PI*2;g.beginPath();g.moveTo(256+Math.cos(a)*40,256+Math.sin(a)*40);g.lineTo(256+Math.cos(a)*130,256+Math.sin(a)*130);g.stroke()}
+ g.beginPath();g.arc(256,256,130,0,7);g.stroke();
+ g.fillStyle=S.f&&S.f.escaped?'#e08a2a':'#0c0c0b';g.beginPath();for(let i=0;i<16;i++){const a=i/16*Math.PI*2,rr=i%2?40:58;g[i?'lineTo':'moveTo'](256+Math.cos(a)*rr,256+Math.sin(a)*rr)}g.closePath();g.fill();g.strokeStyle='#c9a24a';g.lineWidth=4;g.stroke();if(S.f&&S.f.escaped){g.fillStyle='#bcd8ff';g.beginPath();g.moveTo(256,226);g.lineTo(282,256);g.lineTo(256,286);g.lineTo(230,256);g.closePath();g.fill()}
+ g.fillStyle='#c9a24a';g.font='bold 34px serif';g.textAlign='center';g.fillText('H · v · d · G',256,400)});
+const hole=new THREE.Mesh(new THREE.CircleGeometry(1.36,40),new THREE.MeshBasicMaterial({color:0x000000}));hole.position.set(0,1.7,-5.99);scene.add(hole);
+const doorPivot=new THREE.Group();doorPivot.position.set(-1.36,1.7,-5.84);scene.add(doorPivot);
+const door=new THREE.Mesh(new THREE.CylinderGeometry(1.36,1.36,.26,48),[MAT(0x50544f,{metalness:.6,roughness:.4}),new THREE.MeshStandardMaterial({map:doorTex,metalness:.4,roughness:.55}),dark]);
+doorTex.center.set(.5,.5);doorTex.rotation=Math.PI/2;door.rotation.x=Math.PI/2;door.position.set(1.36,0,0);doorPivot.add(door);inter(door,'door','Vault door');
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.43,.09,10,48),iron);ring.position.set(0,1.7,-5.93);scene.add(ring);
+const bolt=new THREE.Mesh(new THREE.PlaneGeometry(.5,.7),new THREE.MeshBasicMaterial({map:ctex(64,96,(g)=>{g.strokeStyle='#c9a24a';g.lineWidth=6;g.beginPath();g.moveTo(40,4);g.lineTo(18,48);g.lineTo(40,48);g.lineTo(22,92);g.stroke()}),transparent:true}));bolt.position.set(0,3.55,-5.98);scene.add(bolt);
+const scr1=ctex(1024,576,drawScr1);
+box(2.7,1.6,.08,iron,3.5,2.35,-5.97);
+const s1m=new THREE.Mesh(new THREE.PlaneGeometry(2.56,1.44),new THREE.MeshBasicMaterial({map:scr1}));s1m.position.set(3.5,2.35,-5.92);scene.add(s1m);inter(s1m,'scr1','Story wall (screen 1)');
+cyl(.02,.02,.14,brass,-2.6,1.5,-5.92).rotation.x=Math.PI/2;
+const keysG=new THREE.Group();keysG.position.set(-2.6,1.4,-5.88);scene.add(keysG);
+add(new THREE.Mesh(new THREE.TorusGeometry(.07,.008,6,20),MAT(0x6b4a2a,{metalness:.5,roughness:.6})),keysG);
+for(let i=0;i<3;i++){const k=box(.018,.12,.006,MAT(0x6b4a2a,{metalness:.5,roughness:.6}),-.04+i*.04,-.11,0,keysG);k.rotation.z=(i-1)*.3}
+hit(.3,.35,.2,-2.6,1.38,-5.85,'keys','Rusty key ring on a hook');
+
+/* --- west: locker wall (touch screen) that slides down later --- */
+const lockTex=ctex(1024,560,drawLockers);
+const lockerWall=new THREE.Group();lockerWall.position.set(-5.3,0,0);scene.add(lockerWall);
+box(.14,4,5.4,wallMat(1.8,1.35),0,2,0,lockerWall);
+box(.06,2.7,4.8,iron,.08,1.75,0,lockerWall);
+const lockScr=new THREE.Mesh(new THREE.PlaneGeometry(4.6,2.5),new THREE.MeshBasicMaterial({map:lockTex}));lockScr.position.set(.115,1.75,0);lockScr.rotation.y=Math.PI/2;lockerWall.add(lockScr);inter(lockScr,'lockers','Safe-deposit boxes (touch screen)');
+[-2.76,2.76].forEach(z=>box(.72,4,.12,wallMat(.3,1.35),-5.65,2,z));
+box(.45,.95,.45,MAT(0x3a3a33),-5.7,.475,0);
+const jewel=new THREE.Group();jewel.position.set(-5.7,1.14,0);scene.add(jewel);inter(jewel,'jewel','The jewel');
+function starShape(R,r,n=8){const sh=new THREE.Shape();for(let i=0;i<n*2;i++){const a=i/(n*2)*Math.PI*2,rr=i%2?r:R;i?sh.lineTo(Math.cos(a)*rr,Math.sin(a)*rr):sh.moveTo(Math.cos(a)*rr,Math.sin(a)*rr)}return sh}
+{const st=new THREE.Mesh(new THREE.ExtrudeGeometry(starShape(.17,.12),{depth:.03,bevelEnabled:true,bevelSize:.006,bevelThickness:.006,bevelSegments:1}),new THREE.MeshStandardMaterial({color:0xd8ac4e,metalness:.35,roughness:.35,emissive:0x3a2508}));st.position.z=-.015;jewel.add(st);const cr=new THREE.Mesh(new THREE.OctahedronGeometry(.1,0),new THREE.MeshStandardMaterial({color:0xcfe4ff,emissive:0xa0400a,emissiveIntensity:.6,metalness:.2,roughness:.05,transparent:true,opacity:.9}));cr.scale.z=.55;jewel.add(cr)}
+const nicheLight=new THREE.PointLight(0xffb070,0,3,2);nicheLight.position.set(-5.4,1.8,0);scene.add(nicheLight);
+
+/* --- east: stone slab hiding screen 3 + riddle tray, notches --- */
+const scr3=ctex(800,450,drawScr3);
+box(3.3,1.9,.06,iron,5.96,2.05,0).rotation.y=Math.PI/2;
+const s3=new THREE.Mesh(new THREE.PlaneGeometry(3.1,1.74),new THREE.MeshBasicMaterial({map:scr3}));s3.position.set(5.92,2.05,0);s3.rotation.y=-Math.PI/2;scene.add(s3);inter(s3,'panel','Harold\'s panel (screen 3)');
+box(.3,.05,1.8,wood2,5.82,.98,0);[-.55,0,.55].forEach(z=>{box(.22,.09,.3,dark,5.8,1.05,z)});
+hit(.4,.3,1.9,5.8,1.05,0,'panel','Tray with three slots');
+const slab=box(.12,2.5,3.7,wallMat(1.2,.85),5.88,1.85,0);inter(slab,'slab','Stone slab in the east wall');
+const notchMat=MAT(0x090908);
+
+/* --- floor chessboard (projection) --- */
+const T=.72,F0=-2.88,Z0=2.38;
+const tileC=(f,r)=>[F0+T/2+f*T,Z0-T/2-(r-1)*T];
+const FILES='abcdefgh',TARGET=['b2','d7','f3'],CRACKS=['c3','e5','g2','b6','f7','h4','d1','a8'];
+const crackTex=ctex(128,128,(g)=>{g.fillStyle='#2a2b26';g.fillRect(0,0,128,128);g.strokeStyle='#0a0a09';g.lineWidth=3;g.beginPath();g.moveTo(8,30);g.lineTo(46,58);g.lineTo(62,44);g.lineTo(96,98);g.lineTo(120,104);g.moveTo(62,44);g.lineTo(78,12);g.moveTo(46,58);g.lineTo(30,110);g.stroke()});
+const boltTex=ctex(128,128,(g)=>{g.fillStyle='#2b2c27';g.fillRect(0,0,128,128);g.strokeStyle='#8a7238';g.lineWidth=7;g.beginPath();g.moveTo(80,14);g.lineTo(46,66);g.lineTo(78,66);g.lineTo(44,116);g.stroke()});
+const tiles={};
+for(let f=0;f<8;f++)for(let r=1;r<=8;r++){const n=FILES[f]+r,[x,z]=tileC(f,r);const k=((f+r)%2?.0:.05);
+ const mat=CRACKS.includes(n)?new THREE.MeshStandardMaterial({map:crackTex,roughness:.95}):n=='a1'?new THREE.MeshStandardMaterial({map:boltTex,roughness:.9}):MAT(new THREE.Color(.17+k,.17+k,.155+k),{roughness:.95});
+ const m=new THREE.Mesh(new THREE.PlaneGeometry(T-.02,T-.02),mat);m.rotation.x=-Math.PI/2;m.position.set(x,.004,z);m.raycast=()=>{};scene.add(m);tiles[n]=m}
+const gridTex=ctex(512,512,(g,w)=>{g.clearRect(0,0,w,w);g.strokeStyle='rgba(120,230,215,.55)';g.lineWidth=3;for(let i=0;i<=8;i++){const p=i*64;g.beginPath();g.moveTo(p,0);g.lineTo(p,512);g.moveTo(0,p);g.lineTo(512,p);g.stroke()}});
+const grid=new THREE.Mesh(new THREE.PlaneGeometry(8*T,8*T),new THREE.MeshBasicMaterial({map:gridTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.7}));
+grid.rotation.x=-Math.PI/2;grid.position.set(0,.008,Z0-4*T);grid.raycast=()=>{};scene.add(grid);
+for(let r=1;r<=8;r++){const z=tileC(0,r)[1];for(let k=0;k<r;k++){const n=box(.02,.15,.025,notchMat,5.985,.42,z-(r-1)*.03+k*.06);n.raycast=()=>{}}}
+
+/* --- south: bell clock & lever, desk, phone table, lamp table --- */
+const clockTex=ctex(256,256,(g,w)=>{g.fillStyle='#e9dcbc';g.beginPath();g.arc(128,128,124,0,7);g.fill();g.strokeStyle='#2b2217';for(let i=0;i<12;i++){const a=i*Math.PI/6;g.lineWidth=i%3?3:7;g.beginPath();g.moveTo(128+Math.sin(a)*100,128-Math.cos(a)*100);g.lineTo(128+Math.sin(a)*116,128-Math.cos(a)*116);g.stroke()}
+ const {h,m}=S.clk||{h:12,m:0},ha=((h%12)+m/60)*Math.PI/6,ma=m*Math.PI/30;g.lineCap='round';g.lineWidth=12;g.beginPath();g.moveTo(128,128);g.lineTo(128+Math.sin(ha)*62,128-Math.cos(ha)*62);g.stroke();g.lineWidth=6;g.beginPath();g.moveTo(128,128);g.lineTo(128+Math.sin(ma)*96,128-Math.cos(ma)*96);g.stroke()});
+const cf=new THREE.Mesh(new THREE.CircleGeometry(.55,48),new THREE.MeshStandardMaterial({map:clockTex,roughness:.7}));cf.position.set(0,2.45,5.95);cf.rotation.y=Math.PI;scene.add(cf);inter(cf,'clock','Bell clock');
+const cr=new THREE.Mesh(new THREE.TorusGeometry(.57,.05,10,48),brass);cr.position.set(0,2.45,5.94);scene.add(cr);
+box(1.7,.05,.12,wood2,0,3.08,5.92);
+const bells=[[-.6,.08],[0,.12],[.62,.17]].map(([x,r])=>{const p=new THREE.Group();p.position.set(x,3.06,5.86);scene.add(p);const b=new THREE.Mesh(new THREE.ConeGeometry(r,r*1.4,20,1,true),new THREE.MeshStandardMaterial({color:0xc9a24a,metalness:.85,roughness:.3,side:THREE.DoubleSide}));b.position.y=-r*.7;p.add(b);inter(b,'clock','Bells');p.userData.t=9;return p});
+const lever=new THREE.Group();lever.position.set(1.05,1.55,5.88);scene.add(lever);box(.06,.5,.06,iron,0,.2,0,lever);const knob=new THREE.Mesh(new THREE.SphereGeometry(.07,12,10),brass);knob.position.y=.47;lever.add(knob);
+hit(.3,.7,.3,1.05,1.75,5.82,'clock','Striking lever');
+box(.12,.12,.1,iron,1.05,1.55,5.93);
+// desk
+box(2.2,.07,1.02,wood,0,.78,4.2);box(.5,.74,.96,wood2,-.82,.37,4.2);box(.5,.74,.96,wood2,.82,.37,4.2);
+inter(box(.9,.17,.05,wood2,0,.64,3.69),'drawer','Desk drawer');box(.12,.03,.03,brass,0,.64,3.655);
+COL.push([-1.2,1.2,3.55,5.6]);
+const chessTex=ctex(256,256,(g)=>{for(let y=0;y<8;y++)for(let x=0;x<8;x++){g.fillStyle=(x+y)%2?'#d9c49a':'#5a3a22';g.fillRect(x*32,y*32,32,32)}g.strokeStyle='#e2b84a';g.lineWidth=4;g.beginPath();g.moveTo(22,228);g.lineTo(10,244);g.lineTo(20,244);g.lineTo(8,256);g.stroke();g.font='bold 9px sans-serif';for(let i=0;i<8;i++){g.fillStyle=i%2?'#5a3a22':'#d9c49a';g.fillText('abcdefgh'[i],i*32+24,254);g.fillStyle=i%2?'#d9c49a':'#5a3a22';g.fillText(i+1,2,256-i*32-22)}});
+box(.48,.03,.48,wood2,-.55,.83,4.25);
+const cb=new THREE.Mesh(new THREE.PlaneGeometry(.44,.44),new THREE.MeshStandardMaterial({map:chessTex}));cb.rotation.x=-Math.PI/2;cb.position.set(-.55,.847,4.25);scene.add(cb);inter(cb,'chess','Chessboard');
+[[1,0,1],[4,0,1],[3,6,0],[6,7,0],[2,5,0],[5,2,1]].forEach(([f,r,w])=>{const x=-.55-.22+.0275+f*.055,z=4.25+.22-.0275-r*.055;const p=cyl(.012,.016,.045,MAT(w?0xe8dcc0:0x1b1712),x,.87,z);inter(p,'chess','Chessboard')});
+const knightG=new THREE.Group();knightG.position.set(-.55-.22+.0275+6*.055,.85,4.25+.22-.0275-0*.055);scene.add(knightG);
+cyl(.014,.017,.02,MAT(0xe8dcc0),0,.01,0,knightG);const kh=box(.016,.036,.03,MAT(0xe8dcc0),0,.038,.004,knightG);kh.rotation.x=.4;
+hit(.06,.08,.06,knightG.position.x,.88,knightG.position.z,'knight','Loose chess knight');
+const watchG=new THREE.Group();watchG.position.set(.12,.82,4.0);scene.add(watchG);cyl(.045,.045,.014,brass,0,0,0,watchG);const wf=cyl(.038,.038,.016,MAT(0xeee3c4),0,.001,0,watchG);
+hit(.12,.06,.12,.12,.83,4.0,'watch','Pocket watch');
+const lbox=new THREE.Group();lbox.position.set(.62,.815,4.32);scene.add(lbox);box(.38,.15,.28,iron,0,.075,0,lbox);
+const lid=new THREE.Group();lid.position.set(0,.15,.14);lbox.add(lid);box(.39,.03,.29,iron,0,.015,-.145,lid);
+const led=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),new THREE.MeshBasicMaterial({color:0xff2a10}));led.position.set(.15,.09,-.141);lbox.add(led);
+hit(.42,.22,.32,.62,.9,4.32,'lockbox','Steel box with a magnetic lock');
+[[-.5,5.05],[.5,5.05]].forEach(([x,z])=>{box(.45,.05,.45,wood2,x,.46,z);box(.45,.5,.05,wood2,x,.73,z+.2);[[-.2,-.2],[.2,-.2],[-.2,.2],[.2,.2]].forEach(([a,b])=>box(.04,.45,.04,wood,x+a,.22,z+b))});
+const hatG=new THREE.Group();hatG.position.set(-.5,.49,5.0);scene.add(hatG);const hm=MAT(0x16130f,{roughness:.9});cyl(.15,.15,.012,hm,0,0,0,hatG,28);const crown=new THREE.Mesh(new THREE.SphereGeometry(.095,20,12,0,Math.PI*2,0,Math.PI/2),hm);crown.position.y=.005;crown.scale.y=1.1;hatG.add(crown);
+hit(.34,.2,.34,-.5,.55,5.0,'hat','Bowler hat on a chair');
+// papers on floor
+for(let i=0;i<9;i++){const p=new THREE.Mesh(new THREE.PlaneGeometry(.21,.29),MAT(0xcfc3a3));p.rotation.set(-Math.PI/2,0,Math.random()*3);const side=i%3;p.position.set(side==0?-4.6+Math.random()*1.2:side==1?3.7+Math.random()*1.4:-1+Math.random()*2,.003+i*.0002,side==2?-4.8+Math.random()*.6:-3+Math.random()*5.5);p.raycast=()=>{};scene.add(p)}
+// phone table
+box(.72,.05,.62,wood,-4.4,.75,4.6);[[-.3,-.25],[.3,-.25],[-.3,.25],[.3,.25]].forEach(([a,b])=>box(.04,.73,.04,wood,-4.4+a,.37,4.6+b));
+box(.26,.09,.22,MAT(0x111111,{roughness:.3}),-4.4,.82,4.6);box(.3,.05,.07,MAT(0x111111,{roughness:.3}),-4.4,.89,4.54);cyl(.06,.06,.012,MAT(0xcfc3a3),-4.4,.87,4.66);
+hit(.5,.35,.5,-4.4,.88,4.6,'phone','Old telephone');COL.push([-4.85,-3.95,4.25,4.95]);
+// lamp table
+box(1.4,.05,.62,wood,4.4,.75,4.6);[[-.62,-.25],[.62,-.25],[-.62,.25],[.62,.25]].forEach(([a,b])=>box(.04,.73,.04,wood,4.4+a,.37,4.6+b));
+[[3.95,0xff3020],[4.4,0x30ff60],[4.85,0x3060ff]].forEach(([x,c])=>{cyl(.08,.1,.03,brass,x,.79,4.7);cyl(.012,.012,.38,brass,x,.98,4.7);const sh=new THREE.Mesh(new THREE.ConeGeometry(.13,.16,20,1,true),new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.55,side:THREE.DoubleSide,transparent:true,opacity:.9}));sh.position.set(x,1.17,4.7);scene.add(sh);const l=new THREE.PointLight(c,.55,1.8,2);l.position.set(x,1.05,4.7);scene.add(l)});
+hit(1.4,.6,.6,4.4,1.05,4.6,'lamps','Three coloured lamps');COL.push([3.65,5.15,4.25,4.95]);
+
+/* --- crew figures --- */
+function crewFig(){const g=new THREE.Group();const m=MAT(0x9a6a3a,{emissive:0x2a1200});cyl(.17,.2,1.1,m,0,.55,0,g);const h=new THREE.Mesh(new THREE.SphereGeometry(.14,14,10),MAT(0xd8b48a));h.position.y=1.32;g.add(h);g.children.forEach(c=>inter(c,'crew','Crewmate (click to call back)'));scene.add(g);return g}
+
+/* ================= screen textures ================= */
+function wrapT(g,t,x,y,mw,lh){const ws=t.split(' ');let line='';for(const w of ws){const test=line?line+' '+w:w;if(g.measureText(test).width>mw&&line){g.fillText(line,x,y);y+=lh;line=w}else line=test}if(line){g.fillText(line,x,y);y+=lh}return y}
+function drawScr1(g,w,h){g.fillStyle='#040605';g.fillRect(0,0,w,h);g.textAlign='left';
+ if(!S||!S.started){g.fillStyle='#55625c';g.font='48px "IM Fell English",serif';g.fillText('· · ·',60,300);return}
+ const L=S.left;g.fillStyle=L<600?'#d8432f':L<1800?'#cfa448':'#3fc1b0';g.font='bold 150px "Work Sans",sans-serif';g.fillText(fmt(L),50,170);
+ g.fillStyle='#7d8a84';g.font='26px "Work Sans",sans-serif';g.fillText('AIR IN THE VAULT',56,210);
+ g.font='30px "IM Fell English",serif';let y=275;S.log.slice(-3).forEach((l,i,a)=>{g.fillStyle=i==a.length-1?'#ece4cf':'#6f766f';y=wrapT(g,l,56,y,w-110,38)+8})}
+function drawLockers(g,w,h){const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#1a1d1c');gr.addColorStop(1,'#0c0e0d');g.fillStyle=gr;g.fillRect(0,0,w,h);g.fillStyle='#8a7a52';g.font='22px "Work Sans",sans-serif';g.textAlign='left';g.fillText('SAFE-DEPOSIT BOXES · TOUCH TO OPEN',30,38);
+ const f=S&&S.f||{};const open=[3,5,9].concat(f.locker12?[12]:[]);
+ for(let i=0;i<24;i++){const n=i+1,c=i%6,r=Math.floor(i/6),x=30+c*126,y=54+r*120,o=open.includes(n);
+  if(o){g.fillStyle='#050606';g.fillRect(x,y,118,112);g.fillStyle='#3d4240';g.fillRect(x,y,10,112)}
+  else{const bg=g.createLinearGradient(x,y,x+118,y+112);bg.addColorStop(0,'#7b827f');bg.addColorStop(1,'#4b514e');g.fillStyle=bg;g.fillRect(x,y,118,112)}
+  g.strokeStyle='#202423';g.lineWidth=4;g.strokeRect(x,y,118,112);
+  if(!o){g.fillStyle='#c9a24a';g.fillRect(x+34,y+14,50,24);g.fillStyle='#2a2112';g.font='bold 18px "Work Sans",sans-serif';g.textAlign='center';g.fillText(n,x+59,y+32);
+   g.fillStyle='#1a1d1c';[[42,72],[76,72]].forEach(([a,b])=>{g.beginPath();g.arc(x+a,y+b,6,0,7);g.fill();g.fillRect(x+a-2,y+b,4,12)});
+}
+  else{g.fillStyle='#5c6360';g.font='bold 18px "Work Sans",sans-serif';g.textAlign='center';g.fillText(n,x+64,y+100)}}
+ const x=800,y=54;g.fillStyle=f.sealed?'#050606':'#5e4f2c';g.fillRect(x,y,190,474);g.strokeStyle='#cfa448';g.lineWidth=6;g.strokeRect(x,y,190,474);
+ g.fillStyle='#e8cf8a';g.font='34px "IM Fell English",serif';g.textAlign='center';g.fillText('H · v · d · G',x+95,y+70);
+ if(!f.sealed){for(let k=0;k<5;k++){g.fillStyle='#b89a55';g.fillRect(x+25+k*29,y+220,24,46)}g.strokeStyle='#8a7238';g.lineWidth=3;g.beginPath();g.arc(x+95,y+360,36,0,7);g.stroke()}}
+function drawScr3(g,w,h){g.fillStyle='#040605';g.fillRect(0,0,w,h);g.textAlign='center';const f=S&&S.f||{};
+ g.fillStyle=f.floor?'#cfa448':'#2a332f';g.font='48px "IM Fell English",serif';g.fillText("Harold's mechanism",400,120);
+ const st=[['I · The labyrinth',f.maze],['II · Three riddles',f.riddles],['III · The cipher',f.cipher]];
+ g.font='34px "Work Sans",sans-serif';st.forEach(([t,d],i)=>{g.fillStyle=!f.floor?'#1c2420':d?'#3fc1b0':'#ece4cf';g.fillText((d?'✓ ':'')+t,400,215+i*62)});
+ if(f.floor&&!f.cipher){g.fillStyle='#7d8a84';g.font='24px "Work Sans",sans-serif';g.fillText('touch the panel to begin',400,420)}}
+
+/* ================= camera & movement ================= */
+const P={x:0,z:-4.6,yaw:Math.PI,pitch:-.05};let shake=0;const keys={};
+function blocked(x,z){if(x<-4.95||x>5.55||z<-5.55||z>5.6)return true;const r=.28;return COL.some(([a,b,c,d])=>x>a-r&&x<b+r&&z>c-r&&z<d+r)}
+const tileAt=(x,z)=>{const f=Math.floor((x-F0)/T),r=Math.floor((Z0-z)/T)+1;return f>=0&&f<8&&r>=1&&r<=8?FILES[f]+r:null};
+function move(dt){if(S.running&&!S.modal&&!S.over){const sp=2.3*dt,tr=1.9*dt;
+ if(keys.ArrowLeft)P.yaw+=tr;if(keys.ArrowRight)P.yaw-=tr;
+ let fw=(keys.ArrowUp||keys.KeyW?1:0)-(keys.ArrowDown||keys.KeyS?1:0),st=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+ if(fw||st){const fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),sx=Math.cos(P.yaw),sz=-Math.sin(P.yaw);const dx=(fx*fw+sx*st)*sp,dz=(fz*fw+sz*st)*sp;const ox=P.x,oz=P.z;
+  if(!blocked(P.x+dx,P.z))P.x+=dx;if(!blocked(P.x,P.z+dz))P.z+=dz;
+  const t=tileAt(P.x,P.z);if(t!==S.tileCur){if(t&&S.fallen.has(t)){P.x=ox;P.z=oz;penalty(20,'The tile has crumbled away. You lurch back from the hole')}else{S.tileCur=t;if(t&&!S.ev.gridTip){S.ev.gridTip=1;sub('Your three companions follow you. Press Space (or “Crew here”) to have one of them stand on the square you\'re on.',6500)}if(t&&CRACKS.includes(t)&&!S.ev['ck'+t+Math.floor(S.left/30)]){S.ev['ck'+t+Math.floor(S.left/30)]=1;penalty(15,'The cracked board groans under you and air hisses from the floor')}}}}}
+ shake*=.9;cam.position.set(P.x+(Math.random()-.5)*shake,1.62+(Math.random()-.5)*shake,P.z);cam.rotation.set(P.pitch,P.yaw,0)}
+addEventListener('keydown',e=>{if(e.code=='Escape'){closeM();return}if(S.modal)return;if(e.code.startsWith('Arrow')||e.code=='Space')e.preventDefault();keys[e.code]=true;if(e.code=='Space'&&!e.repeat)crewHere()});
+addEventListener('keyup',e=>{keys[e.code]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+$('crewBtn').onclick=()=>{crewHere();$('crewBtn').blur()};
+$('pad').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-k]');if(!b)return;e.preventDefault();if(b.dataset.k=='Space'){crewHere();return}keys[b.dataset.k]=true;const up=()=>{keys[b.dataset.k]=false;removeEventListener('pointerup',up)};addEventListener('pointerup',up)});
+
+/* pointer: drag to look, click to use */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();let pd=null;
+function pick(cx,cy){ndc.set(cx/innerWidth*2-1,-(cy/innerHeight)*2+1);ray.setFromCamera(ndc,cam);const hs=ray.intersectObjects(scene.children,true);
+ for(const h of hs){let o=h.object;if(!visibleChain(o))continue;while(o&&!o.userData.act)o=o.parent;return o?{o,d:h.distance}:null}return null}
+function visibleChain(o){while(o){if(!o.visible)return false;o=o.parent}return true}
+const cv=$('c');
+cv.addEventListener('pointerdown',e=>{pd={x:e.clientX,y:e.clientY,yaw:P.yaw,pitch:P.pitch,moved:0};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(pd){const dx=e.clientX-pd.x,dy=e.clientY-pd.y;pd.moved=Math.max(pd.moved,Math.abs(dx)+Math.abs(dy));if(S.running){P.yaw=pd.yaw+dx*.005;P.pitch=Math.max(-1.1,Math.min(1.1,pd.pitch+dy*.004))}return}
+ const p=S.started&&!S.modal?pick(e.clientX,e.clientY):null;const hv=$('hover');if(p){hv.style.display='block';hv.style.left=e.clientX+'px';hv.style.top=e.clientY+'px';hv.textContent=p.o.userData.label+(p.d>4.2?' · walk closer':'');cv.style.cursor=p.d>4.2?'default':'pointer'}else{hv.style.display='none';cv.style.cursor='grab'}});
+cv.addEventListener('pointerup',e=>{const m=pd&&pd.moved;pd=null;if(m>6||!S.running||S.modal)return;const p=pick(e.clientX,e.clientY);if(!p)return;if(p.d>4.2){sub('Too far away. Walk closer.',2000);return}const a=p.o.userData.act;if(a=='crew'){removeCrew(p.o.parent);return}OPEN[a]&&OPEN[a]()});
+
+/* ================= animation queue ================= */
+const anims=[];
+function tween(dur,fn){return new Promise(res=>anims.push({t:0,dur,fn,res}))}
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;move(dt);
+ for(let i=anims.length-1;i>=0;i--){const a=anims[i];a.t+=dt;const k=Math.min(1,a.t/a.dur);a.fn(k<.5?2*k*k:1-(-2*k+2)**2/2);if(k>=1){anims.splice(i,1);a.res()}}
+ bells.forEach(b=>{b.userData.t+=dt;b.rotation.x=Math.sin(b.userData.t*16)*.45*Math.exp(-b.userData.t*3)});
+ jewel.rotation.y=Math.PI/2+Math.sin(performance.now()/900)*.6;
+ if(S.flick>0){S.flick-=dt;bulb.intensity=Math.random()<.5?.1:1.15;if(S.flick<=0)bulb.intensity=1.15}
+ R.render(scene,cam);requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+
+/* ================= timer ================= */
+setInterval(()=>{if(!S.running||S.over)return;const d=.25*S.speed;S.left-=d;
+ $('clock').textContent=fmt(S.left);$('o2').style.width=(S.left/36)+'%';$('o2').style.background=S.left<600?'var(--red)':S.left<1800?'var(--brass)':'var(--teal)';
+ if(Math.floor(S.left*2)%2==0)drawTex(scr1);
+ if(S.left<=1800&&!S.ev.half){S.ev.half=1;S.flick=2.2;noise(2,.15,2000);play('whisper',{vol:.9,fb:"who's there",fo:{pitch:.4,rate:.7,volume:.5}});humTo(.5,3);log('The light gutters. Somewhere a whisper. Half the air is gone.')}
+ if(S.left<=600&&!S.ev.ten){S.ev.ten=1;alarm();humTo(.65,4);flash();log('A bell clangs inside the walls. Ten minutes of air left.')}
+ if(S.f.phone&&!S.f.riddles){S.crumble+=d;if(S.crumble>=22){S.crumble=0;crumbleOne()}}
+ if(S.left<=0)lose()},250);
+function crumbleOne(){if(S.fallen.size>=18)return;const occ=new Set(S.crew.map(c=>c.tile).concat([S.tileCur,'a1'],TARGET));const opts=Object.keys(tiles).filter(n=>!S.fallen.has(n)&&!occ.has(n));if(!opts.length)return;
+ const n=opts[Math.floor(Math.random()*opts.length)],m=tiles[n];S.fallen.add(n);noise(.9,.45,400);tone(60,.6,'sine',.4);
+ const y0=m.position.y;tween(.8,k=>{m.position.y=y0-k*.002;m.material.color.setRGB(.17*(1-k),.17*(1-k),.155*(1-k));if(m.material.map&&k>.5){m.material.map=null;m.material.needsUpdate=true}}).then(()=>{m.material=new THREE.MeshBasicMaterial({color:0x000000});const e=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(T-.04,T-.04)),new THREE.LineBasicMaterial({color:0x8a2a1a}));e.rotation.x=-Math.PI/2;e.position.set(m.position.x,.012,m.position.z);e.raycast=()=>{};scene.add(e)});
+ if(!S.ev.crumble){S.ev.crumble=1;log('With a crack, a floor tile crumbles into darkness. The floor is falling apart.')}}
+
+/* ================= modal ================= */
+function modal(title,html,after){$('mt').textContent=title;$('mb').innerHTML=html;$('modal').classList.add('open');S.modal=true;for(const k in keys)keys[k]=false;$('hover').style.display='none';if(after)requestAnimationFrame(after)}
+function closeM(){$('modal').classList.remove('open');S.modal=false;S.mazeOn=false;stopCam()}
+$('mclose').onclick=closeM;$('modal').addEventListener('click',e=>{if(e.target.id=='modal')closeM()});
+function wheels(id,chars,n,deco=''){return `${deco}<div class="wheels" id="${id}">${Array.from({length:n},(_,i)=>`<div class="wheel"><button data-w="${i}" data-d="-1" aria-label="up">▲</button><b>${chars[0]}</b><button data-w="${i}" data-d="1" aria-label="down">▼</button></div>`).join('')}</div>`}
+function bindWheels(id,chars){const el=$(id),v=[...el.querySelectorAll('b')].map(()=>0);el.addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const i=+b.dataset.w;v[i]=(v[i]+ +b.dataset.d+chars.length)%chars.length;el.querySelectorAll('b')[i].textContent=chars[v[i]];tone(1800,.03,'square',.05)});return()=>v.map(x=>chars[x]).join('')}
+const has=i=>S.items.includes(i);
+function give(...a){a.forEach(i=>{if(!has(i))S.items.push(i)});renderInv()}
+function take(i){S.items=S.items.filter(x=>x!==i);renderInv()}
+
+/* ================= items ================= */
+const IT={photo:['Photograph'],card:['Cutout card'],watch:['Pocket watch'],knight:['Chess knight'],keys:['Rusty key ring'],receipt:['Receipt','scr'],ledger:['Box register','scr'],hat:['Bowler hat'],diary:["Edmund's diary"],uv:['UV torch'],page:['Coloured page'],c1:['Layer I'],c2:['Layer II'],c3:['Layer III'],letterE:['Letter to Edmund'],jewel:['The jewel']};
+function renderInv(){$('inv').innerHTML=S.items.map(i=>`<button data-i="${i}" class="${IT[i][1]?'scr':''}" title="${IT[i][1]?'Digital: kept in the deposit-box screen satchel':'Physical prop'}">${IT[i][1]?'▭ ':''}${IT[i][0]}</button>`).join('')}
+$('inv').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b&&S.started)VIEW[b.dataset.i]()});
+
+/* ================= drawings ================= */
+function face(h,m,{bg='#e9dcbc',ink='#2b2217',rim='#6b5426'}={}){const ha=((h%12)+m/60)*Math.PI/6,ma=m*Math.PI/30;
+ return `<circle r="40" fill="${bg}" stroke="${rim}" stroke-width="6"/>${Array.from({length:12},(_,i)=>{const a=i*Math.PI/6;return `<line x1="${Math.sin(a)*31}" y1="${-Math.cos(a)*31}" x2="${Math.sin(a)*36}" y2="${-Math.cos(a)*36}" stroke="${ink}" stroke-width="${i%3?1.5:3}"/>`}).join('')}<line x2="${Math.sin(ha)*20}" y2="${-Math.cos(ha)*20}" stroke="${ink}" stroke-width="4.5" stroke-linecap="round"/><line x2="${Math.sin(ma)*30}" y2="${-Math.cos(ma)*30}" stroke="${ink}" stroke-width="2.5" stroke-linecap="round"/><circle r="3" fill="${ink}"/>`}
+function photoSVG(){return `<svg viewBox="0 0 320 200" style="width:100%;max-width:440px;filter:sepia(.9)"><rect width="320" height="200" fill="#b9a27c"/><rect x="0" y="120" width="320" height="80" fill="#a48d68"/><rect x="128" y="14" width="64" height="64" rx="6" fill="#6f5c3e"/><g transform="translate(160,46) scale(.62)">${face(4,45,{bg:'#d7c8a6',ink:'#2a2216',rim:'#3a2f20'})}</g><rect x="150" y="78" width="20" height="40" fill="#6f5c3e"/>${[[100,1],[220,0]].map(([x,hat])=>`<g fill="#3a2f20"><circle cx="${x}" cy="112" r="14"/>${hat?`<rect x="${x-14}" y="86" width="28" height="15"/><rect x="${x-21}" y="99" width="42" height="4"/>`:''}<path d="M${x-24} 200 q0-74 24-79 q24 5 24 79z"/></g>`).join('')}</svg>`}
+function watchSVG(){return `<svg viewBox="-60 -75 120 140" style="width:200px"><circle cy="-50" r="10" fill="none" stroke="#b8923c" stroke-width="5"/><rect x="-6" y="-46" width="12" height="8" fill="#b8923c"/><circle r="50" fill="#b8923c"/>${face(9,10,{bg:'#f2ead2',rim:'#8a6a22'})}</svg>`}
+
+/* ================= props ================= */
+const OPEN={
+ door(){if(!has('jewel')){modal('The vault door',`<p>Shut and locked from the outside. In the middle of the door is a hollow cut in the shape of an eight-pointed star.</p><p class="note">Real room: an RFID reader behind the hollow. The right jewel releases the door's magnetic lock.</p>`);return}
+  modal('The vault door',`<p>The jewel would fit the hollow perfectly.</p><div class="row"><button class="pri" id="pj">Press the jewel into the door</button></div>`,()=>$('pj').onclick=()=>{closeM();win()})},
+ scr1(){modal('Story wall',`<div class="paper" style="background:#050706;color:var(--ink);box-shadow:none;font-size:17px">${S.log.slice(-8).map(l=>`<p style="margin:6px 0">${l}</p>`).join('')||'…'}</div>`)},
+ keys(){if(has('keys')||S.ev.keysUsed){modal('The hook','<p>An empty brass hook.</p>');return}give('keys');keysG.visible=false;sub('You take the rusty key ring. None of the keys look like they fit anything in here.')},
+ hat(){if(has('hat')||S.ev.hatUsed)return;give('hat');hatG.visible=false;sub('You pick up the bowler hat. Moth-eaten, and someone\'s initials have long since faded from the band.')},
+ knight(){if(has('knight')||S.ev.knightUsed)return;give('knight');knightG.visible=false;sub('The knight comes away in your hand. Every other piece is glued down.')},
+ watch(){if(!has('watch')&&!S.ev.watchUsed){give('watch');watchG.visible=false}VIEW.watch()},
+ chess(){modal('The chessboard',`<p>A game frozen mid-play. ${has('knight')||S.ev.knightUsed?'The other pieces are glued down.':'Most pieces are glued down. One white knight wobbles.'}</p><div style="display:grid;place-items:center"><svg viewBox="-14 0 178 174" style="width:min(340px,100%)">${[...'abcdefgh'].map((c,i)=>`<text x="${i*20+10}" y="171" font-size="10" text-anchor="middle" fill="#cfa448">${c}</text>`).join('')}${Array.from({length:8},(_,i)=>`<text x="-8" y="${154-i*20}" font-size="10" text-anchor="middle" fill="#cfa448">${i+1}</text>`).join('')}${Array.from({length:64},(_,i)=>{const x=i%8,y=Math.floor(i/8);return `<rect x="${x*20}" y="${y*20}" width="20" height="20" fill="${(x+y)%2?'#d9c49a':'#5a3a22'}"/>`}).join('')}<path d="M14 142l-8 10h6l-7 9" stroke="#e2b84a" stroke-width="2" fill="none"/>${[[1,0,1],[4,0,1],[3,6,0],[6,7,0],[2,5,0],[5,2,1]].map(([f,r,w])=>`<circle cx="${f*20+10}" cy="${150-r*20}" r="6" fill="${w?'#efe6cf':'#1b1712'}" stroke="#000"/>`).join('')}${has('knight')||S.ev.knightUsed?'':`<text x="130" y="157" font-size="15" text-anchor="middle" fill="#efe6cf" stroke="#000" stroke-width=".6">♞</text>`}</svg></div><p class="note">A small thunderbolt is inlaid in the a1 corner. The board sits on the desk the same way round as the floor.</p>${has('knight')||S.ev.knightUsed?'':'<div class="row"><button class="pri" id="tk">Take the loose knight</button></div>'}`,()=>{const b=$('tk');if(b)b.onclick=()=>{OPEN.knight();OPEN.chess()}})},
+ drawer(){if(!S.f.desk){modal('The desk drawer',`<p>The drawer sticks. Papers rustle inside.</p><div class="row"><button class="pri" id="dd">Force it open</button></div>`,()=>$('dd').onclick=()=>{S.f.desk=1;noise(.4,.4,900);give('photo','card');log('In the drawer: an old photograph and a stiff card punched with five little windows.');OPEN.drawer()});return}
+  const fb=has('letterE')||S.f.grille;
+  modal('The desk drawer',`<p>You've taken the photograph and the cutout card.</p><div class="paper" style="margin-top:12px;background:#3a2716;color:#e9dcbc;box-shadow:none"><p style="margin-top:0">${fb?'The false bottom is open and empty.':'Knocking on the floor of the drawer sounds hollow. In one corner sits a small brass dial with four letters.'}</p>${fb?'':wheels('fw','ABCDEFGHIJKLMNOPQRSTUVWXYZ',4)+'<div class="row"><button class="pri" id="ft">Try the dial</button></div><div class="msg" id="fm"></div>'}</div>`,()=>{if(fb)return;const g=bindWheels('fw','ABCDEFGHIJKLMNOPQRSTUVWXYZ');$('ft').onclick=()=>{if(g()=='ROOK'){S.f.falsebottom=1;chime();give('letterE');log('The false bottom lifts. Under it: a sealed letter in Harold\'s hand, addressed to Edmund. Never delivered.');closeM();VIEW.letterE()}else{buzz();$('fm').className='msg bad';$('fm').textContent='The dial clicks but nothing gives.'}}})},
+ lockbox(){if(!S.f.locker12){modal('Steel box',`<p>A heavy steel box bolted to the desk. No keyhole, only a little red light. Something electrical holds it shut.</p><p class="note">Real room: a magnetic lock that releases when box 12 is opened on the deposit-box screen.</p>`);return}
+  const left=['diary','uv','page'].filter(i=>!has(i));if(left.length){give(...left);log('Inside the steel box: Edmund\'s diary, a small purple torch and a loose page scrawled in two colours of ink.')}
+  modal('Steel box',`<p>The box is open. You've taken Edmund's diary, the UV torch and the coloured page.</p>`)},
+ clock(){clockUI()},
+ lamps(){if(!has('page')){modal('Three coloured lamps',`<p>Three desk lamps with coloured glass: red, green and blue. They switch on, but there's nothing worth putting under them… yet.</p>`);return}lampUI()},
+ phone(){phoneUI()},
+ lockers(){lockerUI()},
+ slab(){if(S.f.floor){OPEN.panel();return}modal('The east wall',`<p>A huge, smooth stone slab is set into the east wall. It doesn't budge. Down at floor level, someone has scratched small notches into the stone: one, two, three… in little groups along the wall.</p>`)},
+ panel(){if(!S.f.floor){OPEN.slab();return}if(!S.f.maze)return mazeUI();if(!S.f.riddles)return riddleUI();return cipherUI()},
+ jewel(){if(!S.f.sealed)return;if(has('jewel'))return;give('jewel');jewel.visible=false;nicheLight.intensity=.3;chime();log('You lift the jewel from its pedestal: a great faceted stone in a golden star. Exactly the shape of the hollow in the door.');VIEW.jewel()}
+};
+
+/* --- lockers (touch screen) --- */
+function lockerUI(){const L=Array.from({length:24},(_,i)=>i+1);const open=n=>[3,5,9].includes(n)||(n==12&&S.f.locker12);
+ modal('Safe-deposit wall',`<p class="note">This whole wall is the touch screen: the vault's safe-deposit boxes. Items found here go into the digital satchel (▭), apart from what pops out of a real compartment.</p><div class="lockers">${L.map(n=>`<button class="lk ${open(n)?'open':''}" data-l="${n}"><span>${n}</span><span>${open(n)?'open':'• •'}</span></button>`).join('')}<button class="lk tall" data-l="13"><span style="font-family:'IM Fell English';font-size:18px">H·v·d·G</span><span>${S.f.sealed?'open':'▮▮▮▮▮'}</span></button></div><div id="lout" class="paper" style="margin-top:12px;display:none"></div>`,()=>{
+ $('mb').querySelector('.lockers').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;const n=+b.dataset.l,o=$('lout');o.style.display='block';tone(1200,.05,'sine',.08);
+  if(n==3){o.innerHTML='Box 3: a bank receipt, yellowed and creased. <i>Added to the satchel.</i>';give('receipt')}
+  else if(n==9){o.innerHTML='Box 9: empty. Only dust, and a round mark where something once sat.'}
+  else if(n==5){o.innerHTML=`<b>Safe-deposit register, 1891</b><br>Box 3 … A. Pemberton<br>Box 5 … the bank (registers)<br>Box 9 … M. Hartley<br>Box 12 … E. Whitlock, head teller<br>Large box … H. v. d. G.`;give('ledger');if(!S.f.ledger){S.f.ledger=1;log('Box 12 belonged to E. Whitlock, head teller. Edmund.')}}
+  else if(n==12)padlockUI();else if(n==13)sealedUI();else{o.innerHTML=`Box ${n} is locked. Its owner took the key to the grave.`;buzz()}}})}
+function padlockUI(){if(S.f.locker12){$('lout').innerHTML='Box 12 is open and empty.';return}
+ const bellsDeco=`<div style="display:flex;gap:8px;margin-bottom:4px">${[14,19,25].map(s=>`<svg width="50" height="30" viewBox="0 0 50 30"><path d="M${25-s/2} 28 q${s/2} -${s*1.6} ${s} 0z" fill="#cfa448"/></svg>`).join('')}</div>`;
+ $('lout').innerHTML=`<p style="margin-top:0">Box 12: a brass padlock with three number wheels. Three little bells are engraved above the wheels.</p>${wheels('pw','0123456789',3,bellsDeco)}<div class="row"><button class="pri" id="pt">Pull the shackle</button></div><div class="msg" id="pm"></div>`;
+ const g=bindWheels('pw','0123456789');$('pt').onclick=()=>{if(g()=='275'){S.f.locker12=1;chime();drawTex(lockTex);openLockbox();$('lout').innerHTML='The padlock drops and box 12 swings open. It\'s empty.'}else{buzz();$('pm').className='msg bad';$('pm').textContent='The shackle doesn\'t move.'}}}
+function sealedUI(){if(S.f.sealed){$('lout').innerHTML='The tall locker is open.';return}
+ $('lout').innerHTML=`<p style="margin-top:0">The large brass box marked <b>H · v · d · G</b>. Five lettered dials.</p>${wheels('sw','ABCDEFGHIJKLMNOPQRSTUVWXYZ',5)}<div class="row"><button class="pri" id="st">Turn the handle</button></div><div class="msg" id="sm"></div>`;
+ const g=bindWheels('sw','ABCDEFGHIJKLMNOPQRSTUVWXYZ');$('st').onclick=()=>{if(g()=='HEART'){closeM();openWall()}else{buzz();penalty(20,'A puff of stale air hisses from the box wall');$('sm').className='msg bad';$('sm').textContent='Wrong word. The vault exhales.'}}}
+function openLockbox(){play('wake',{vol:.7});led.material.color.set(0x30ff60);noise(.3,.5,600);tween(1,k=>lid.rotation.x=-k*1.6)}
+async function openWall(){S.f.sealed=1;drawTex(lockTex);grind();shake=.06;log('The whole wall of deposit boxes shudders and sinks into the floor…');await tween(4,k=>lockerWall.position.y=-k*4.1);nicheLight.intensity=1.2;chime();log('Behind it, a stone niche. On a pedestal: the jewel.')}
+
+/* --- bell clock --- */
+const TIMES={'9:10':[0,2],'11:20':[1,7],'4:45':[2,5]};
+function clockUI(){const c=S.clk;
+ modal('The bell clock',`<p>A wall clock with hands you can turn, three brass bells above it, and a heavy striking lever.</p><div class="bells" id="bl">${[[22,0],[30,1],[40,2]].map(([s,i])=>`<svg class="bell" data-b="${i}" width="${s+20}" height="${s*1.5}" viewBox="0 0 ${s+20} ${s*1.5}"><line x1="${s/2+10}" y1="0" x2="${s/2+10}" y2="6" stroke="#888"/><path d="M${10} ${s*1.4} q${s/2} -${s*2.2} ${s} 0z" fill="#cfa448"/></svg>`).join('')}</div><div style="display:grid;place-items:center"><svg viewBox="-46 -46 92 92" style="width:min(240px,70vw)" id="cfc">${face(c.h,c.m)}</svg></div><div class="row" style="justify-content:center"><button data-c="h-1">Hour −</button><button data-c="h1">Hour +</button><button data-c="m-5">Min −</button><button data-c="m5">Min +</button><button class="pri" id="lev">Pull the lever</button></div><div class="msg" id="cm"></div><p class="note">Real room: hands on a rotary sensor, the lever is a big button, the bells play through speakers (or real bells on solenoids).</p>`,()=>{
+ $('mb').querySelector('.row').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c[0],v=+b.dataset.c.slice(1);if(k=='h')c.h=((c.h-1+v+12)%12)+1;else{c.m+=v;if(c.m>=60){c.m=0;c.h=c.h%12+1}if(c.m<0){c.m=55;c.h=((c.h-2+12)%12)+1}}$('cfc').innerHTML=face(c.h,c.m);drawTex(clockTex);tone(2400,.02,'square',.04)};
+ $('lev').onclick=()=>{if(S.busy)return;tween(.3,k=>lever.rotation.x=Math.sin(k*Math.PI)*.6);const key=`${c.h}:${c.m}`,hit=TIMES[key];
+  if(hit){S.busy=true;const [b,n]=hit;$('cm').className='msg';$('cm').textContent='The mechanism whirrs…';for(let i=0;i<n;i++)setTimeout(()=>{bellTone(b);bells[b].userData.t=0;const el=$('mb').querySelector(`[data-b="${b}"]`);if(el){el.classList.remove('sw');void el.offsetWidth;el.classList.add('sw')}},400+i*700);
+   setTimeout(()=>{S.busy=false;const m=$('cm');if(m)m.textContent='Silence again.';S.ev['bell'+b]=1;if(!S.ev.bellLog){S.ev.bellLog=1;log('The clock strikes, but only one of its bells answers.')}},400+n*700+400)}
+  else{tone(90,.25,'square',.15);noise(.2,.4,500);penalty(15,'The lever clunks. Nothing rings, but a vent sighs open');$('cm').className='msg bad';$('cm').textContent='Clunk. No bell.'}}})}
+
+/* --- lamps --- */
+function inkify(text,msg,main){let j=0,lp=-99;const need=msg,hid=main=='r'?'b':'r';return [...text].map((ch,i)=>{if(j<need.length&&ch.toLowerCase()==need[j].toLowerCase()&&i-lp>=4){j++;lp=i;return `<span class="${hid} h">${ch}</span>`}return `<span class="${main}">${ch}</span>`}).join('')}
+const PAGE_HTML=`<p>${inkify(PAGE_A,'FIRST314','r')}</p><p style="margin:0">${inkify(PAGE_B,'THEN7208','b')}</p>`;
+let lampsOn={r:true,g:true,b:true};
+function lampUI(){modal('The lamp table',`<p class="note">You can slide the page around the table.</p>
+ <div class="lampDesk" id="ld">${[['r','#ff3020',18],['g','#30ff60',50],['b','#3060ff',82]].map(([k,c,x])=>`<div class="pool ${lampsOn[k]?'on':''}" data-p="${k}" style="left:${x}%;background:radial-gradient(${c}aa,${c}33 45%,transparent 70%)"></div><div class="lampHead" style="left:${x}%;background:${c}"></div>`).join('')}
+ <div id="cpage"><div style="font:italic 13px 'IM Fell English',serif;color:#7a6a4a;margin-bottom:6px">A loose page from Edmund's diary</div>${PAGE_HTML}<div class="tint" id="tint"></div></div></div>
+ <div class="row">${[['r','Red lamp'],['g','Green lamp'],['b','Blue lamp']].map(([k,t])=>`<button data-lt="${k}">${t}: ${lampsOn[k]?'on':'off'}</button>`).join('')}</div><div class="msg" id="lm"></div>`,()=>{
+ const ld=$('ld'),pg=$('cpage');let drag=null;
+ const apply=()=>{const pr=pg.getBoundingClientRect(),cx=pr.left+pr.width/2,cy=pr.top+pr.height*.35;let lit='';
+  ld.querySelectorAll('.pool.on').forEach(p=>{const r=p.getBoundingClientRect();if(Math.hypot(cx-(r.left+r.width/2),cy-(r.top+r.height/2))<r.width*.42)lit=p.dataset.p});
+  const C={r:'#ff8f80',g:'#a6f0b0',b:'#9fb8ff'};$('tint').style.background=lit?C[lit]:'transparent';
+  pg.querySelectorAll('.r').forEach(s=>{s.style.color=lit=='r'?'rgba(0,0,0,0)':lit?'#1a0d0a':'#a8322a';s.style.fontWeight=''});
+  pg.querySelectorAll('.b').forEach(s=>{s.style.color=lit=='b'?'rgba(0,0,0,0)':lit?'#0c0d1a':'#2a46a8';s.style.fontWeight=''});
+  if(lit=='r'||lit=='b'){S.lampSeen.add(lit);if(S.lampSeen.size==2&&!S.f.lamps){S.f.lamps=1;0}}
+  };
+ pg.onpointerdown=e=>{const r=pg.getBoundingClientRect(),d=ld.getBoundingClientRect();drag=[e.clientX-r.left+d.left,e.clientY-r.top+d.top];pg.setPointerCapture(e.pointerId)};
+ pg.onpointermove=e=>{if(!drag)return;const d=ld.getBoundingClientRect();pg.style.left=Math.max(0,Math.min(d.width-pg.offsetWidth,e.clientX-drag[0]))+'px';pg.style.top=Math.max(0,Math.min(d.height-60,e.clientY-drag[1]))+'px';apply()};
+ pg.onpointerup=()=>{drag=null};
+ $('mb').querySelector('.row').onclick=e=>{const b=e.target.closest('[data-lt]');if(!b)return;const k=b.dataset.lt;lampsOn[k]=!lampsOn[k];b.textContent=`${{r:'Red',g:'Green',b:'Blue'}[k]} lamp: ${lampsOn[k]?'on':'off'}`;ld.querySelector(`[data-p="${k}"]`).classList.toggle('on',lampsOn[k]);tone(200,.05,'square',.05);apply()};apply()})}
+
+/* --- phone --- */
+function phoneUI(){modal('The old telephone',`<p>A heavy black telephone. Surprisingly, there's a dial tone.</p><div class="row" style="align-items:flex-start;gap:20px"><div><div class="disp" id="pd"></div><div class="kp" style="margin-top:8px">${[1,2,3,4,5,6,7,8,9,'C',0,'☎'].map(k=>`<button data-k="${k}">${k}</button>`).join('')}</div></div><div style="display:grid;gap:8px;justify-items:center"><div class="mlamp" id="ml"></div><small class="note">earpiece light</small></div></div><div class="msg" id="phm"></div>`,()=>{let num='';const d=$('pd');
+ $('mb').querySelector('.kp').onclick=async e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
+  if(k=='C'){num='';d.textContent='';return}
+  if(k!='☎'){if(num.length<7){num+=k;tone(400+ +k*60,.08,'sine',.1)}d.textContent=num;return}
+  if(num=='3147208'){const m=$('phm');m.className='msg';m.textContent='Ringing…';tone(440,1,'sine',.1);tone(480,1,'sine',.1);await sleep(1300);
+   m.textContent='A crackling recording. An old man\'s voice…';await play('phone',{phone:true,vol:1.1,fb:"Edmund, old friend. If anyone but you hears this, tell them where we stood the night we sealed it.",fo:{pitch:.6,rate:.85}});
+   if(!$('phm'))return;m.textContent='…then long and short beeps. Watch the earpiece light.';const t=morse('B2 D7 F3',$('ml'));await sleep(t*1000+400);
+   if($('phm'))$('phm').textContent='The line goes dead. Press ☎ to hear it again.';
+   if(!S.f.phone){S.f.phone=1;log('Harold\'s recording ends in a burst of Morse code. Beneath your feet, something cracks.')}}
+  else{if(num.length){tone(950,.3,'sine',.08);tone(1400,.3,'sine',.08,.33);tone(1800,.4,'sine',.08,.66);setTimeout(()=>play('operator',{phone:true,fb:'The number you have dialled is not in service.'}),1100)}else buzz();$('phm').className='msg bad';$('phm').textContent=num.length?'“The number you have dialled is not in service.”':'Dial a number first.';num='';d.textContent=''}}})}
+
+/* --- crew on the chess floor --- */
+function crewN(){$('crewN').textContent=3-S.crew.length}
+function crewHere(){if(!S.running||S.modal)return;const t=tileAt(P.x,P.z);if(!t){sub('Stand on the floor grid first, then ask a crewmate to take your place.',2600);return}
+ const ex=S.crew.find(c=>c.tile==t);if(ex){removeCrew(ex.g);return}
+ if(S.crew.length>=3){const o=S.crew.shift();scene.remove(o.g)}
+ const g=crewFig(),[x,z]=tileC(FILES.indexOf(t[0]),+t[1]);g.position.set(x,0,z);S.crew.push({tile:t,g});steps(2);
+ crewN();sub(`A crewmate plants their feet on the square under you.${S.crew.length<3?' ('+S.crew.length+' of 3 placed)':' All three are standing. Stand on a crewmate\'s square and press again to call them back.'}`,2800);checkFloor()}
+function removeCrew(g){S.crew=S.crew.filter(c=>c.g!==g);scene.remove(g);crewN();clearInterval(holdT);sub('Your crewmate steps off.',1500)}
+let holdT=null;
+function checkFloor(){if(S.f.floor)return;clearInterval(holdT);if(!S.f.phone)return;const ok=TARGET.every(x=>S.crew.some(c=>c.tile==x));if(!ok)return;let n=3;sub('The floor sinks a fraction under your crew… hold still…',3200);
+ holdT=setInterval(()=>{n--;tone(300,.1,'sine',.1);if(n>0)return;clearInterval(holdT);solveFloor()},1000)}
+async function solveFloor(){S.f.floor=1;play('wake',{vol:.9});noise(1.2,.6,200);tone(55,1.2,'sine',.6);log('Gears turn beneath the floor. On the east wall, the great stone slab begins to sink.');grind();shake=.04;await tween(3.5,k=>slab.position.y=1.85-k*2.6);slab.visible=false;drawTex(scr3);log('Behind the slab: a glowing panel, Harold\'s mechanism, and a tray with three empty slots.')}
+
+/* --- maze (hand tilt) --- */
+const MW=[[0,0,600,12],[0,388,600,12],[0,0,12,400],[588,0,12,400],[120,12,12,262],[240,126,12,262],[360,12,12,262],[480,126,12,262]];
+const HOLES=[[66,196],[186,300],[176,90],[300,196],[420,300],[430,86],[540,206]],GOAL=[540,346],START=[60,50];
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',HAND_MODEL='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+let wcam=null;const mzKeys={};
+addEventListener('keydown',e=>{if(!S.mazeOn)return;mzKeys[e.code]=true;if(e.code.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keyup',e=>{mzKeys[e.code]=false});
+function stopCam(){if(wcam&&wcam.stream)wcam.stream.getTracks().forEach(t=>t.stop());wcam=null}
+async function startCam(stat){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('nocam');
+ stat('Asking for the camera…');
+ const stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'}});
+ const video=$('mzv');if(!video){stream.getTracks().forEach(t=>t.stop());return}
+ video.srcObject=stream;await video.play();wcam={stream,video,lm:null};$('mzcam').style.display='block';
+ stat('Loading hand tracking…');
+ const V=await import(MP+'/vision_bundle.mjs');const fs=await V.FilesetResolver.forVisionTasks(MP+'/wasm');
+ const lm=await V.HandLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:HAND_MODEL,delegate:'GPU'},runningMode:'VIDEO',numHands:1});
+ if(!wcam){lm.close&&lm.close();return}wcam.lm=lm;stat('Hold up your open hand in front of the camera.')}
+function mazeUI(){const M=['hand','mouse','keys'];S.mzMode=S.mzMode||'hand';S.mzHand=S.mzHand||'tilt';
+ modal("Harold's labyrinth",`<p class="note">Get the ball into the golden hole. Keep it out of the black holes.</p>
+ <div class="row" id="mzm1" style="margin-top:0"><button data-m="hand">✋ Hand (camera)</button><button data-m="mouse">Mouse / touch</button><button data-m="keys">Keyboard</button></div>
+ <div class="row" id="mzm2"><button data-h="tilt">Tilt the board</button><button data-h="ball">Guide the ball</button></div>
+ <div class="note" id="mzs" style="min-height:22px;margin-top:8px"></div>
+ <div style="position:relative;perspective:900px;margin-top:6px"><div id="mzb" style="transition:transform .08s linear;transform-style:preserve-3d"><canvas id="mz" width="600" height="400" style="width:100%;border-radius:6px;touch-action:none;background:#2a1f14;display:block;box-shadow:0 14px 30px #000a"></canvas></div>
+ <div id="mzcam" style="display:none;position:absolute;right:8px;top:8px;width:22%;border:2px solid #3fc1b0;border-radius:6px;overflow:hidden"><video id="mzv" playsinline muted style="width:100%;display:block;transform:scaleX(-1)"></video></div></div><div class="msg" id="mzm"></div>`,()=>{
+ const cvs=$('mz'),g=cvs.getContext('2d'),stat=t=>{const e=$('mzs');if(e)e.textContent=t};
+ let b={x:START[0],y:START[1],vx:0,vy:0},tilt={x:0,y:0},ptr={x:0,y:0},hx=.5,hy=.5,seen=false,lastDet=0,lt=performance.now();S.mazeOn=true;
+ const paint=()=>{$('mzm1').querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('pri',x.dataset.m==S.mzMode));$('mzm2').style.display=S.mzMode=='mouse'?'none':'flex';$('mzm2').querySelectorAll('[data-h]').forEach(x=>x.classList.toggle('pri',x.dataset.h==S.mzHand));
+  if(S.mzMode!='hand'){stopCam();$('mzcam').style.display='none'}
+  stat(S.mzMode=='mouse'?'Move the pointer away from the centre of the board to tilt it that way.':S.mzMode=='keys'?(S.mzHand=='tilt'?'Arrow keys or WASD tilt the board.':'Arrow keys or WASD push the ball.'):'')};
+ const setMode=m=>{S.mzMode=m;paint();if(m=='hand'&&!wcam)startCam(stat).catch(err=>{stopCam();S.mzMode='keys';paint();stat((err&&err.name=='NotAllowedError'||err&&err.name=='SecurityError'?'The camera isn\'t available here (this viewer blocks it, or permission was refused). ':'Hand tracking couldn\'t start. ')+'Switched to keyboard. Hand control works when the game runs on its own computer.')})};
+ $('mzm1').onclick=e=>{const x=e.target.closest('[data-m]');if(x)setMode(x.dataset.m)};
+ $('mzm2').onclick=e=>{const x=e.target.closest('[data-h]');if(x){S.mzHand=x.dataset.h;paint()}};
+ const setP=e=>{const r=cvs.getBoundingClientRect();ptr.x=Math.max(-1,Math.min(1,((e.clientX-r.left)/r.width-.5)*2.4));ptr.y=Math.max(-1,Math.min(1,((e.clientY-r.top)/r.height-.5)*2.4))};
+ cvs.onpointermove=setP;cvs.onpointerdown=setP;cvs.onpointerleave=()=>{ptr.x=ptr.y=0};
+ setMode(S.mzMode);
+ function step(now){if(!S.mazeOn){stopCam();return}const dt=Math.min(.03,(now-lt)/1000);lt=now;
+  if(S.mzMode=='hand'&&wcam&&wcam.lm&&wcam.video.readyState>=2&&now-lastDet>40){lastDet=now;try{const r=wcam.lm.detectForVideo(wcam.video,now),p=r.landmarks&&r.landmarks[0]&&r.landmarks[0][9];if(p){hx=hx*.55+(1-p.x)*.45;hy=hy*.55+p.y*.45;if(!seen)stat(S.mzHand=='tilt'?'Hand found. Move it left, right, up and down to tilt the board.':'Hand found. The ball follows your hand.');seen=true}else{if(seen)stat('Lost your hand. Hold it up to the camera.');seen=false}}catch(e){}}
+  let ax=0,ay=0;const ballMode=S.mzHand=='ball'&&S.mzMode!='mouse';
+  if(S.mzMode=='mouse'){tilt.x=ptr.x;tilt.y=ptr.y}
+  else if(S.mzMode=='keys'){const kx=(mzKeys.ArrowRight||mzKeys.KeyD?1:0)-(mzKeys.ArrowLeft||mzKeys.KeyA?1:0),ky=(mzKeys.ArrowDown||mzKeys.KeyS?1:0)-(mzKeys.ArrowUp||mzKeys.KeyW?1:0);tilt.x+=(kx-tilt.x)*Math.min(1,dt*8);tilt.y+=(ky-tilt.y)*Math.min(1,dt*8)}
+  else if(seen&&!ballMode){tilt.x=Math.max(-1,Math.min(1,(hx-.5)*2.6));tilt.y=Math.max(-1,Math.min(1,(hy-.5)*2.6))}
+  else if(!seen){tilt.x*=.9;tilt.y*=.9}
+  if(ballMode&&S.mzMode=='hand'&&seen){const tx=hx*600,ty=hy*400;ax=Math.max(-700,Math.min(700,(tx-b.x)*9));ay=Math.max(-700,Math.min(700,(ty-b.y)*9));b.vx*=.9;b.vy*=.9;tilt.x=ax/1400;tilt.y=ay/1400}
+  else{ax=tilt.x*520;ay=tilt.y*520}
+  $('mzb').style.transform=`rotateX(${(-tilt.y*7).toFixed(2)}deg) rotateY(${(tilt.x*7).toFixed(2)}deg)`;
+  if(!S.f.maze){b.vx+=ax*dt;b.vy+=ay*dt;b.vx*=.985;b.vy*=.985;b.x+=b.vx*dt;b.y+=b.vy*dt;const r=11;
+   for(const [x,y,w,h] of MW){const cx=Math.max(x,Math.min(b.x,x+w)),cy=Math.max(y,Math.min(b.y,y+h)),dx=b.x-cx,dy=b.y-cy,d=Math.hypot(dx,dy);if(d<r&&d>0){const nx=dx/d,ny=dy/d;b.x=cx+nx*r;b.y=cy+ny*r;const dot=b.vx*nx+b.vy*ny;if(dot<0){b.vx-=1.4*dot*nx;b.vy-=1.4*dot*ny}}}
+   for(const [hx2,hy2] of HOLES)if(Math.hypot(b.x-hx2,b.y-hy2)<13){tone(300,.3,'sine',.2);tone(150,.4,'sine',.2,.15);penalty(20,'The ball drops into one of Harold\'s traps and rolls back to the start');b={x:START[0],y:START[1],vx:0,vy:0}}
+   if(Math.hypot(b.x-GOAL[0],b.y-GOAL[1])<15){S.f.maze=1;stopCam();chime();noise(2.5,.25,350,.4);drawTex(scr3);log('The ball drops through the golden hole and you hear it roll inside the wall, down towards the tray.');$('mzm').innerHTML='The ball rattles away inside the wall… <button class="pri" id="nx">Follow it</button>';$('nx').onclick=riddleUI}}
+  g.fillStyle='#3a2a18';g.fillRect(0,0,600,400);g.fillStyle='#6b4f2a';MW.forEach(([x,y,w,h])=>g.fillRect(x,y,w,h));
+  HOLES.forEach(([x,y])=>{g.fillStyle='#000';g.beginPath();g.arc(x,y,15,0,7);g.fill();g.strokeStyle='#d8432f';g.lineWidth=2;g.stroke()});
+  g.fillStyle='#cfa448';g.beginPath();g.arc(GOAL[0],GOAL[1],17,0,7);g.fill();g.fillStyle='#000';g.beginPath();g.arc(GOAL[0],GOAL[1],12,0,7);g.fill();
+  const gr=g.createRadialGradient(b.x-4,b.y-4,2,b.x,b.y,11);gr.addColorStop(0,'#fff');gr.addColorStop(1,'#8a8f94');g.fillStyle=gr;g.beginPath();g.arc(b.x,b.y,11,0,7);g.fill();
+  if(S.mzMode=='hand'&&seen){g.strokeStyle='#3fc1b0';g.lineWidth=3;g.beginPath();g.arc(hx*600,hy*400,18,0,7);g.stroke()}
+  requestAnimationFrame(step)}requestAnimationFrame(step)})}
+
+/* --- riddles: hand plate + tray --- */
+const RID=[['I have teeth but never bite, and in this vault I opened nothing.','keys'],['On a field of sixty-four I am the only one who leaps. I never walk straight.','knight'],['I have a brim but hold no water, and a crown but rule no one.','hat']];
+function riddleUI(){modal('Three riddles',`<p class="note">The riddles only show while someone keeps a hand on the brass plate (hold it down). The answers are things in this room. Each slot in the tray is engraved with a numeral, I, II or III: riddle I's answer goes in slot I, and so on.</p>
+ <div class="row" style="align-items:stretch"><div class="plate" id="plate">HOLD<br>HERE</div><div class="rbox" id="rbox">${RID.map((r,i)=>`<p class="r" style="margin:6px 0"><b style="font-size:22px">${['I','II','III'][i]}</b>  ${r[0]}</p>`).join('')}</div></div>
+ <div class="slots">${S.slots.map((s,i)=>`<div class="slot ${s?'ok':''}"><b style="font:28px 'IM Fell English',serif;color:var(--brass)">${['I','II','III'][i]}</b>${s?`<span>${IT[s][0]}</span><span class="note">drawer open: Layer ${['I','II','III'][i]}</span>`:`<button data-s="${i}">Place an item…</button>`}</div>`).join('')}</div><div id="pick"></div><div class="msg" id="rm"></div>`,()=>{
+ const pl=$('plate'),rb=$('rbox');const on=()=>rb.classList.add('show'),off=()=>rb.classList.remove('show');
+ pl.onpointerdown=e=>{pl.setPointerCapture(e.pointerId);on()};pl.onpointerup=off;pl.onpointercancel=off;pl.onlostpointercapture=off;
+ $('mb').querySelector('.slots').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const i=+b.dataset.s;const phys=S.items.filter(x=>!IT[x][1]&&!/^c\d$/.test(x));
+  $('pick').innerHTML=`<p class="note" style="margin-top:12px">Put what into slot ${['I','II','III'][i]}?</p><div class="row">${phys.length?phys.map(x=>`<button data-x="${x}">${IT[x][0]}</button>`).join(''):'<span class="note">You aren\'t carrying any objects.</span>'}</div>`;
+  $('pick').onclick=ev=>{const c=ev.target.closest('[data-x]');if(!c)return;const x=c.dataset.x;
+   if(x==RID[i][1]){S.slots[i]=x;take(x);S.ev[x+'Used']=1;chime();noise(.3,.4,900);give('c'+(i+1));log(`Slot ${['I','II','III'][i]} accepts the ${IT[x][0].toLowerCase()}. A small drawer pops open: a transparent sheet with markings.`);
+    if(S.slots.every(Boolean)){S.f.riddles=1;drawTex(scr3);log('All three slots are full. Three transparent layers. A frame on the panel lights up.')}riddleUI()}
+   else{buzz();penalty(20,'The tray rejects it with a hiss of escaping air');$('pick').innerHTML=''}}}})}
+
+/* --- cipher: three layers --- */
+const GRID=(ox)=>[[ox+50,25,ox+50,175],[ox+100,25,ox+100,175],[ox,75,ox+150,75],[ox,125,ox+150,125]];
+function keyLayer(n){const L='ABCDEFGHIJKLMNOPQR';let s='';
+ if(n==1){[20,190].forEach((ox,gi)=>{GRID(ox).forEach(([a,b,c,d])=>s+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#ece4cf" stroke-width="3"/>`);for(let i=0;i<9;i++)s+=`<text x="${ox+25+(i%3)*50}" y="${56+Math.floor(i/3)*50}" fill="#cfa448" font-size="20" text-anchor="middle">${L[gi*9+i]}</text>`})}
+ if(n==2){[[410,'STUV'],[530,'WXYZ']].forEach(([cx,ls])=>{s+=`<line x1="${cx-50}" y1="50" x2="${cx+50}" y2="150" stroke="#ece4cf" stroke-width="3"/><line x1="${cx+50}" y1="50" x2="${cx-50}" y2="150" stroke="#ece4cf" stroke-width="3"/>`;[[0,-30],[-30,0],[30,0],[0,30]].forEach(([dx,dy],i)=>s+=`<text x="${cx+dx}" y="${107+dy}" fill="#cfa448" font-size="20" text-anchor="middle">${ls[i]}</text>`)})}
+ if(n==3){for(let i=0;i<9;i++)s+=`<circle cx="${190+38+(i%3)*50}" cy="${38+Math.floor(i/3)*50}" r="4" fill="#3fc1b0"/>`;[[0,-30],[-30,0],[30,0],[0,30]].forEach(([dx,dy])=>s+=`<circle cx="${530+dx+12}" cy="${100+dy-8}" r="4" fill="#3fc1b0"/>`)}
+ return s}
+function glyph(ch,x){const L='ABCDEFGHIJKLMNOPQR',i=L.indexOf(ch);let p='',dot='';
+ if(i>=0){const k=i%9,r=Math.floor(k/3),c=k%3;if(r>0)p+='M4 4H36';if(r<2)p+='M4 36H36';if(c>0)p+='M4 4V36';if(c<2)p+='M36 4V36';if(i>=9)dot='<circle cx="20" cy="20" r="3.5"/>'}
+ else{const j='STUVWXYZ'.indexOf(ch),q=j%4;p=['M4 6L20 34L36 6','M6 4L34 20L6 36','M34 4L6 20L34 36','M4 34L20 6L36 34'][q];if(j>=4)dot=`<circle cx="${[20,14,26,20][q]}" cy="${[16,20,20,26][q]}" r="3.5"/>`}
+ return `<g transform="translate(${x},0)" fill="#ece4cf"><path d="${p}" stroke="#ece4cf" stroke-width="3" fill="none"/>${dot}</g>`}
+function codeSVG(msg){let x=0,s='';for(const ch of msg){if(ch==' '){x+=26;continue}s+=glyph(ch,x);x+=48}return `<svg viewBox="-4 -4 ${x+8} 48" style="width:100%;max-height:70px">${s}</svg>`}
+function cipherUI(){const owned=['c1','c2','c3'].filter(has).concat(S.f.cipher?[]:[]);
+ modal('The cipher',`<p>Carved into the panel, lit from behind:</p><div style="background:#050706;border-radius:8px;padding:12px">${codeSVG('FALSE FLOOR ROOK')}</div>
+ <p class="note" style="margin-top:14px">An empty frame below it. Lay the transparent layers into the frame. Each one alone is meaningless.</p>
+ <div style="background:#0b0f0d;border:6px solid #2a3430;border-radius:8px;padding:6px"><svg viewBox="0 0 600 200" style="width:100%" id="frame">${S.layers.map(n=>keyLayer(n)).join('')}</svg></div>
+ <div class="row">${[1,2,3].map(n=>has('c'+n)||S.layers.includes(n)?`<button data-ly="${n}">${S.layers.includes(n)?'Lift out':'Lay in'} layer ${['I','II','III'][n-1]}</button>`:'').join('')}</div><div class="msg" id="cim"></div>`,()=>{
+ $('mb').querySelector('.row').onclick=e=>{const b=e.target.closest('[data-ly]');if(!b)return;const n=+b.dataset.ly;if(S.layers.includes(n))S.layers=S.layers.filter(x=>x!=n);else S.layers.push(n);tone(900,.05,'sine',.06);
+  if(S.layers.length==3&&!S.f.cipher){S.f.cipher=1;chime();drawTex(scr3);log('All three layers line up and the full key glows in the frame.')}cipherUI()}})}
+
+/* ================= item views ================= */
+const VIEW={
+ photo(){const front=`<img src="assets/photo.jpg" alt="Sepia photo of two men outside a bank, a street clock behind them" style="width:100%;max-width:460px;border-radius:3px"><p style="margin:8px 0 0">Harold &amp; Edmund, 1891</p>`;modal('Old photograph',`<div class="paper" id="ph" style="text-align:center">${front}</div><div class="row"><button id="fl">Turn it over</button></div>`,()=>{let back=false;$('fl').onclick=()=>{back=!back;$('ph').innerHTML=back?`<p style="font-style:italic;font-size:22px;min-height:180px;display:grid;place-items:center">The day we sealed it.<br>Only time will tell.<br>— E.W.</p>`:front}})},
+ watch(){modal('Pocket watch',`<div style="display:grid;place-items:center">${watchSVG()}</div><p style="text-align:center">A fine gold pocket watch, engraved <i>H.v.d.G.</i> It stopped long ago.</p>`)},
+ keys(){modal('Rusty key ring','<img src="assets/keys.jpg" alt="A ring of rusted old keys" style="width:100%;max-width:420px;display:block;margin:0 auto 12px;border-radius:6px"><p>Six rusted keys on a ring. None of them seems to fit anything in this vault.</p>')},
+ knight(){modal('Chess knight','<img src="assets/knight.jpg" alt="A carved wooden chess knight" style="width:100%;max-width:420px;display:block;margin:0 auto 12px;border-radius:6px"><p>A white knight, worn smooth by a lot of play. The only piece that wasn\'t glued to the board.</p>')},
+ receipt(){modal('Receipt (satchel)',`<div class="paper" style="font-family:monospace;font-size:15px">BANK OF ROTTERDAM &amp; LOW COUNTRIES<br>— DEPOSIT RECEIVED —<br><br>Depositor: H. v. d. G.<br>Contents: one (1) sealed case<br>Time: <b>11.20</b><br><br>Teller: E.W.</div>`)},
+ ledger(){modal('Box register (satchel)',`<div class="paper"><b>Safe-deposit register, 1891</b><br>Box 3 … A. Pemberton<br>Box 5 … the bank (registers)<br>Box 9 … M. Hartley<br>Box 12 … E. Whitlock, head teller<br>Large box … H. v. d. G.</div>`)},
+ hat(){modal('Bowler hat','<img src="assets/hat.jpg" alt="A mouldy old bowler hat" style="width:100%;max-width:420px;display:block;margin:0 auto 12px;border-radius:6px"><p>A moth-eaten bowler hat. Someone left it on the chair and never came back for it.</p>')},
+ uv(){if(has('diary'))diary('uv');else modal('UV torch','A small torch with a purple bulb.')},
+ diary(){diary('entries')},
+ page(){if(has('page')&&!S.modal){modal('Coloured page',`<div class="paper" style="font-size:16px">${PAGE_HTML.replace(/class="r( h)?"/g,'style="color:#a8322a"').replace(/class="b( h)?"/g,'style="color:#2a46a8"')}</div><p class="note">A diary page written in two colours of ink.</p>`)}},
+ card(){modal('Cutout card',`<p>A stiff, yellowed card about the size of a letter, with five small rectangular windows punched in odd places. It looks like it should be laid <i>on top of</i> something.</p>${has('letterE')?'<div class="row"><button class="pri" id="gl">Lay it on the letter to Edmund</button></div>':'<p class="note">You have nothing it fits yet.</p>'}`,()=>{const b=$('gl');if(b)b.onclick=VIEW.letterE})},
+ letterE(){const html=LETTER_E.replace(/\{(.)\}/g,'<span class="hole">$1</span>');const hc=has('card');
+  modal('Harold\'s letter to Edmund',`${hc?'<p class="note">Drag the cutout card over the letter.</p>':''}<div class="lwrap"><div class="lw"><div class="paper" id="lp">${html}</div>${hc?'<svg id="card"></svg>':''}</div></div><div class="msg" id="gm"></div>`,hc?setupGrille:null)},
+ c1(){cipherPrev(1)},c2(){cipherPrev(2)},c3(){cipherPrev(3)},
+ jewel(){modal('The jewel','<img src="assets/jewel.jpg" alt="A huge faceted stone in a golden star-shaped setting" style="width:100%;max-width:420px;display:block;margin:0 auto 12px;border-radius:6px"><p>Heavy and cold: a great faceted stone, burning amber and blue, set in a golden star. Exactly the shape of the hollow in the vault door.</p>')}
+};
+function cipherPrev(n){modal(`Layer ${['I','II','III'][n-1]}`,`<div style="background:#0b0f0d;border-radius:8px;padding:6px"><svg viewBox="0 0 600 200" style="width:100%">${keyLayer(n)}</svg></div><p class="note">A transparent sheet. On its own it makes little sense.</p>`)}
+function diary(tab){const T={entries:'Entries',uv:'Last page',morse:'Back cover'};
+ modal("Edmund Whitlock's diary",`<div class="tabs">${Object.entries(T).map(([k,v])=>`<button data-t="${k}" class="${k==tab?'on':''}">${v}</button>`).join('')}</div><div id="dv"></div>`,()=>{$('mb').querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b)diary(b.dataset.t)};DIARY[tab]()})}
+const DIARY={
+ entries(){$('dv').innerHTML=`<div class="paper"><p><b>3rd March 1891.</b> Mr Van Der Groen at my counter again. He wants traps, he wants tricks. “A mind as great as mine will find it. The rest should be frightened off.”</p><p><b>9th March.</b> Lost to Harold at chess again. He always sets his board with the thunderbolt corner at his left hand, and swears his floor below is no different.</p><p><b>12th March.</b> The mechanism under the floor is finished. One man cannot stand in three places at once. I scratched the ranks into the east wall so I'd never lose my place on his board.</p><p><b>14th March.</b> He wrote our telephone number on a page in his two inks and bought three lamps to read it by. “Each light hides half the truth, Edmund.”</p><p><b>1st April.</b> Harold took the evening train. Back within the month, he says.</p></div>`},
+ uv(){const u=has('uv');$('dv').innerHTML=`<div class="paper uv" id="uvp"><p>The last page looks blank, apart from a date: <i>2nd April 1891</i>.</p><p class="secret">Don't work alone.<br>Where he called the moves, there we stood.</p></div><div class="row">${u?'<button id="uvb">Switch the UV torch on/off</button>':'<span class="note">Nothing to see in ordinary light.</span>'}</div>`;if(u)$('uvb').onclick=()=>{$('uvp').classList.toggle('lit');tone(90,.2,'sine',.05)}},
+ morse(){$('dv').innerHTML=`<div class="paper"><p>Pencilled inside the back cover, in a neat telegraph clerk's hand:</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:4px 12px;font-family:monospace;font-size:15px">${Object.entries(MORSE).map(([k,v])=>`<span>${k} ${v.replace(/\./g,'•').replace(/-/g,'—')}</span>`).join('')}</div></div>`}
+};
+function setupGrille(){const lw=$('mb').querySelector('.lw'),lp=$('lp'),card=$('card'),W=lp.offsetWidth,H=lp.offsetHeight,base=lw.getBoundingClientRect();
+ const holes=[...lp.querySelectorAll('.hole')].map(h=>{const r=h.getBoundingClientRect();return [r.left-base.left-1,r.top-base.top+1,r.width+2,r.height-2]});
+ card.setAttribute('width',W);card.setAttribute('height',H);card.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ card.innerHTML=`<defs><mask id="mk"><rect width="${W}" height="${H}" fill="#fff"/>${holes.map(([x,y,w,h])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#000"/>`).join('')}</mask></defs><rect width="${W}" height="${H}" fill="#6e5a35" mask="url(#mk)" rx="6"/>${holes.map(([x,y,w,h])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="#3a2d14" stroke-width="2"/>`).join('')}`;
+ let dx=S.f.grille?0:90,dy=S.f.grille?0:60,drag=null;const place=()=>card.style.transform=`translate(${dx}px,${dy}px)`;place();
+ card.onpointerdown=e=>{drag=[e.clientX-dx,e.clientY-dy];card.setPointerCapture(e.pointerId)};
+ card.onpointermove=e=>{if(!drag)return;dx=e.clientX-drag[0];dy=e.clientY-drag[1];place()};
+ card.onpointerup=()=>{drag=null;if(Math.abs(dx)<16&&Math.abs(dy)<16){dx=0;dy=0;place();$('gm').textContent='The windows line up. Five letters show through.';if(!S.f.grille){S.f.grille=1;chime();log('Through the card\'s windows, Harold\'s letter spells a single word.')}}}}
+
+/* ================= intro / end ================= */
+async function intro(){ac();const sb=$('startBtn');sb.textContent='Loading sounds…';sb.disabled=true;await Promise.race([loadSounds(),new Promise(r=>setTimeout(r,8000))]);S.started=true;S.skip=false;$('startScr').style.display='none';$('cine').style.display='grid';
+ $('cineTxt').innerHTML=`<p style="color:var(--dim);font-size:16px">Found in the filing room, taped to the back of a teller's confirmation…</p><p>${LETTER}</p>`;
+ await play('letter',{fb:LETTER,fo:{pitch:.65,rate:.9}});
+ $('cineTxt').innerHTML='<p style="text-align:center">You grab your companions and run down to the vault with the thunderbolt carved above it.<br><br>5 · 1 · 9 · 3</p>';steps(6);await sleep(3200);
+ $('cine').style.display='none';doorPivot.rotation.y=-1.35;P.x=0;P.z=-5.3;P.yaw=Math.PI;P.pitch=-.05;
+ steps(5);const z0=P.z;tween(3.2,k=>P.z=z0+k*1.4);sub('“Are you sure this is where…?”',3000);await play('unsure',{vol:.8,fb:'Are you sure this is where?',fo:{pitch:1.4,rate:1.1,volume:.6}});
+ creak();await sleep(1800);sub('“So… where should we start?”',2500);await play('start',{fb:'So. Where should we start?',fo:{pitch:.9}});await sleep(400);
+ slam();startHum();shake=.12;await tween(.28,k=>doorPivot.rotation.y=-1.35*(1-k));sub('SLAM.',1500);await sleep(900);
+ const y0=P.yaw;await tween(1.4,k=>P.yaw=y0-k*Math.PI);
+ S.skip=false;S.running=true;drawTex(scr1);log('The door has slammed shut. In its face: a hollow shaped like a jewel.');setTimeout(()=>log('Find the jewel before the air runs out.'),2800);setTimeout(()=>log('Remember: anything you can pick up, or that lands in your satchel, will be used at some point.'),6500)}
+$('startBtn').onclick=intro;
+$('skipBtn').onclick=()=>{S.skip=true};
+async function win(){S.f.escaped=1;S.running=false;drawTex(doorTex);take('jewel');chime();await sleep(600);grind();await tween(2.5,k=>doorPivot.rotation.y=-k*1.4);
+ humTo(0,4);play('outro',{fb:'The one with a mind as great as mine. And a crew to match. The jewel is yours.',fo:{pitch:.6,rate:.85}});S.over=true;
+ setTimeout(()=>{$('end').style.display='grid';$('endT').textContent='The door groans open';$('endP').textContent=`You escaped with ${fmt(S.left)} of air to spare, and the Heart of Van Der Groen.`},2500)}
+function lose(){S.running=false;S.over=true;S.left=0;noise(2,.4,300);$('end').style.display='grid';$('endT').textContent='The air is gone';$('endP').textContent='Harold\'s secret stays buried another hundred years.'}
+
+/* ================= hints & GM ================= */
+const STAGES=[['desk','Search the desk. Start with the drawer.'],['ledger','Edmund is in the photo. The wall of safe-deposit boxes on the west side is a touch screen, and a few boxes hang open.'],['locker12','Box 12\'s padlock has three bells engraved above its wheels. The clock on the south wall has three bells too. Times hide on a photo, a watch and a receipt.'],['lamps','The steel box on the desk is open. Take the coloured page to the lamps on the south-east table and slide it under each light.'],['phone','The two numbers from the page make one telephone number.'],['floor','The phone ended in Morse. The diary\'s back cover has the key. The floor is a chessboard: find its thunderbolt corner, then ask crewmates (Space) to stand on the three squares.'],['maze','The east wall opened. Touch the panel and tilt the board. Mind the holes.'],['riddles','Someone holds the brass plate while the riddles are read. The answers are objects in this room.'],['cipher','Lay all three layers in the frame, then decode the symbols.'],['falsebottom','The decoded words point at something you opened in the very first minute.'],['grille','A letter, and a card with windows.'],['sealed','The large H·v·d·G box on the deposit-box wall takes five letters.'],['jewel','Look behind the deposit-box wall.'],['escaped','The jewel fits the door.']];
+const stage=()=>{const i=STAGES.findIndex(([k])=>k=='jewel'?!has('jewel'):!S.f[k]);return i<0?STAGES.length-1:i};
+$('hintBtn').onclick=()=>{if(!S.running)return;log('Hint: '+STAGES[stage()][1])};
+$('speedBtn').onclick=()=>{S.speed=S.speed==1?10:1;$('speedBtn').textContent='Speed ×'+S.speed};
+const SOLVE={desk(){S.f.desk=1;give('photo','card')},ledger(){S.f.ledger=1;give('ledger','receipt');give('watch');watchG.visible=false},locker12(){S.f.locker12=1;drawTex(lockTex);openLockbox();give('diary','uv','page')},lamps(){S.f.lamps=1},phone(){S.f.phone=1},
+ floor(){solveFloor()},maze(){S.f.maze=1},riddles(){S.f.riddles=1;S.slots=['keys','knight','hat'];['keys','knight','hat'].forEach(x=>{take(x);S.ev[x+'Used']=1});keysG.visible=false;knightG.visible=false;hatG.visible=false;give('c1','c2','c3')},cipher(){S.f.cipher=1;S.layers=[1,2,3]},
+ falsebottom(){S.f.falsebottom=1;give('letterE')},grille(){S.f.grille=1},sealed(){openWall()},jewel(){OPEN.jewel()}};
+$('gm').innerHTML+=STAGES.map(([k],i)=>`<option value="${i}">${i+1}. ${k}</option>`).join('');
+$('gm').onchange=e=>{const n=+e.target.value;e.target.value='';if(isNaN(n)||!S.running)return;for(let i=0;i<n;i++){const k=STAGES[i][0];if(k=='jewel'?!has('jewel'):!S.f[k])SOLVE[k]()}drawTex(scr3);drawTex(lockTex);sub('Game master: jumped to step '+(n+1)+'. '+STAGES[n][1],6000)};
+renderInv();crewN();window.__v={S,P,OPEN,VIEW,tileC,tiles,crumbleOne,BUF};
+}
+</script>
+</body>
+</html>
