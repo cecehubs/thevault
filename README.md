@@ -28,7 +28,7 @@ The labyrinth can be played with your **hand via the webcam** (tilt the board or
 1. Intro: Harold's letter, the walk in, the door slams.
 2. Search the desk: photo, cutout card, chessboard (loose knight), pocket watch, key ring by the door, bowler hat on a chair.
 3. Safe-deposit wall: open boxes give a receipt and the box register (box 12 is Edmund's).
-4. Bell clock: times from the photo (4:45), the watch (9:10) and the receipt (11:20) ring the small, medium and large bells 2, 7 and 5 times. Box 12's code is **275**.
+4. Bell clock: times from the photo (4:45), the watch (9:00) and the receipt (11:20) ring the small, medium and large bells 2, 7 and 5 times. Box 12's code is **275**.
 5. Box 12 releases the steel box on the desk: diary, UV torch, coloured page.
 6. Lamps: red light hides the red ink (**FIRST 314**), blue hides the blue (**THEN 7208**).
 7. Phone: dial **314 7208**. Harold's message ends in Morse; the key is inside the diary's back cover: **B2 D7 F3**.
