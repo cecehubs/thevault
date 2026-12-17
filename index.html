@@ -57,7 +57,7 @@ button.pri{background:var(--brass);color:#1a1408;border-color:var(--brass);font-
 <div class="bot">
   <div class="pad" id="pad"><span></span><button data-k="ArrowUp">▲</button><span></span><button data-k="ArrowLeft">◀</button><button data-k="Space" style="font-size:11px">Crew</button><button data-k="ArrowRight">▶</button><span></span><button data-k="ArrowDown">▼</button><span></span></div>
   <div class="keys"><b>↑ ↓</b> walk · <b>← →</b> turn · <b>A D</b> step sideways · <b>drag</b> to look · <b>click</b> to use · <b>Space</b> ask a crewmate to stand where you are</div>
-  <button id="crewBtn" title="Ask a crewmate to stand on the square you are on">Crew here (Space) · <span id="crewN">3</span> free</button><div id="inv"></div>
+  <button id="invBtn">Satchel · <span id="invN">0</span></button><button id="crewBtn" title="Ask a crewmate to stand on the square you are on">Crew here<span class="kbd"> (Space)</span> · <span id="crewN">3</span> free</button><div id="inv"></div>
 </div>
 
 <style>
@@ -124,6 +124,41 @@ button.pri{background:var(--brass);color:#1a1408;border-color:var(--brass);font-
 .hole{white-space:pre}
 #card{position:absolute;left:0;top:0;cursor:grab;touch-action:none;filter:drop-shadow(0 6px 10px #0009)}
 </style>
+<style>
+button,select{touch-action:manipulation}
+#invBtn{display:none}
+.cover{overflow:auto}
+@media (max-width:700px),(max-height:500px){
+ .top{gap:6px;padding:8px 10px;flex-wrap:nowrap}
+ .top h1{display:none}
+ .air{width:auto;flex:1 1 auto}.air b{font-size:18px}.air small{font-size:10px}
+ .top button,.top select{min-height:36px;padding:4px 9px;font-size:13px}
+ .top select{max-width:92px}
+ .keys,#inv,#hover,.kbd{display:none!important}
+ #invBtn{display:inline-block}
+ .pad{display:grid}
+ .bot{align-items:flex-end;padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+ .bot>div:last-child,.bot #crewBtn,.bot #invBtn{font-size:13px;min-height:44px}
+ .bot{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"pad inv" "pad crew";gap:8px}
+ #pad{grid-area:pad}#invBtn{grid-area:inv;justify-self:end}#crewBtn{grid-area:crew;justify-self:end}
+ #sub{bottom:184px;font-size:16px;max-width:94vw}
+ #modal{padding:6px}
+ .mbox{padding:12px;max-height:94vh;max-height:94dvh}
+ .mhead h2{font-size:22px}
+ .paper{font-size:16px;padding:14px}
+ .lockers{gap:3px;padding:6px;border-width:4px}.lk{font-size:10px;padding:2px}.lk>span:last-child{letter-spacing:2px}
+ .lampDesk{height:560px}.pool{width:36%}
+ #cpage{width:80%;left:10%;top:36%;font-size:12.5px;line-height:1.4;padding:10px 12px}
+ .wheel b{width:42px;height:48px;font-size:24px}
+ .slots{gap:5px}.slot{padding:6px;font-size:13px}
+ .plate{width:100px;height:100px}
+ .rbox{font-size:15px}
+ .kp{grid-template-columns:repeat(3,56px)}
+ #cine{font-size:17px}
+ .cover h2{font-size:36px}
+}
+@media (max-height:500px){#sub{bottom:auto;top:66px;font-size:14px}.lk{aspect-ratio:1.6/1}.pad{grid-template-columns:repeat(3,40px)}.pad button{min-height:40px}.lampDesk{height:380px}}
+</style>
 <div id="modal" role="dialog" aria-modal="true"><div class="mbox"><div class="mhead"><h2 id="mt"></h2><button id="mclose">Close</button></div><div id="mb"></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -186,7 +221,7 @@ if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<div class="cove
 const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x030403);scene.fog=new THREE.Fog(0x030403,9,24);
 const cam=new THREE.PerspectiveCamera(68,1,.05,60);cam.rotation.order='YXZ';
-function resize(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+function resize(){R.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.5:2));R.setSize(innerWidth,innerHeight,false);const a=innerWidth/innerHeight;cam.aspect=a;cam.fov=a<1?Math.min(95,2*Math.atan(Math.tan(36*Math.PI/180)/a)*180/Math.PI):68;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
 
 function ctex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;const t=new THREE.CanvasTexture(c);t.userData={c,g:c.getContext('2d'),draw};draw(t.userData.g,w,h);t.anisotropy=4;return t}
@@ -415,8 +450,9 @@ function take(i){S.items=S.items.filter(x=>x!==i);renderInv()}
 
 /* ================= items ================= */
 const IT={photo:['Photograph'],card:['Cutout card'],watch:['Pocket watch'],knight:['Chess knight'],keys:['Rusty key ring'],receipt:['Receipt','scr'],ledger:['Box register','scr'],hat:['Bowler hat'],diary:["Edmund's diary"],uv:['UV torch'],page:['Coloured page'],c1:['Layer I'],c2:['Layer II'],c3:['Layer III'],letterE:['Letter to Edmund'],jewel:['The jewel']};
-function renderInv(){$('inv').innerHTML=S.items.map(i=>`<button data-i="${i}" class="${IT[i][1]?'scr':''}" title="${IT[i][1]?'Digital: kept in the deposit-box screen satchel':'Physical prop'}">${IT[i][1]?'▭ ':''}${IT[i][0]}</button>`).join('')}
+function renderInv(){$('invN').textContent=S.items.length;$('inv').innerHTML=S.items.map(i=>`<button data-i="${i}" class="${IT[i][1]?'scr':''}" title="${IT[i][1]?'Digital: kept in the deposit-box screen satchel':'Physical prop'}">${IT[i][1]?'▭ ':''}${IT[i][0]}</button>`).join('')}
 $('inv').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b&&S.started)VIEW[b.dataset.i]()});
+$('invBtn').onclick=()=>{if(!S.started)return;modal('Your satchel',S.items.length?`<p class="note">▭ = digital, kept on the deposit-box screen. Everything else is a real prop.</p><div class="row" id="satch">${S.items.map(i=>`<button data-i="${i}">${IT[i][1]?'▭ ':''}${IT[i][0]}</button>`).join('')}</div>`:'<p>Empty.</p>',()=>{const r=$('satch');if(r)r.onclick=e=>{const b=e.target.closest('[data-i]');if(b)VIEW[b.dataset.i]()}})};
 
 /* ================= drawings ================= */
 function face(h,m,{bg='#e9dcbc',ink='#2b2217',rim='#6b5426'}={}){const ha=((h%12)+m/60)*Math.PI/6,ma=m*Math.PI/30;
@@ -677,7 +713,7 @@ const SOLVE={desk(){S.f.desk=1;give('photo','card')},ledger(){S.f.ledger=1;give(
  falsebottom(){S.f.falsebottom=1;give('letterE')},grille(){S.f.grille=1},sealed(){openWall()},jewel(){OPEN.jewel()}};
 $('gm').innerHTML+=STAGES.map(([k],i)=>`<option value="${i}">${i+1}. ${k}</option>`).join('');
 $('gm').onchange=e=>{const n=+e.target.value;e.target.value='';if(isNaN(n)||!S.running)return;for(let i=0;i<n;i++){const k=STAGES[i][0];if(k=='jewel'?!has('jewel'):!S.f[k])SOLVE[k]()}drawTex(scr3);drawTex(lockTex);sub('Game master: jumped to step '+(n+1)+'. '+STAGES[n][1],6000)};
-renderInv();crewN();window.__v={S,P,OPEN,VIEW,tileC,tiles,crumbleOne,BUF};
+renderInv();crewN();{const fit=()=>{$('gm').options[0].text=innerWidth<700||innerHeight<500?'GM':'GM: jump to…'};fit();addEventListener('resize',fit)}window.__v={S,P,OPEN,VIEW,tileC,tiles,crumbleOne,BUF};
 }
 </script>
 </body>
